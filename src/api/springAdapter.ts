@@ -1,0 +1,599 @@
+import {
+  ActivityCategory,
+  ActivityTypeItem,
+  BadgeItem,
+  BadgeRuleType,
+  ChallengeItem,
+  ChallengeMetric,
+  ChallengeStatus,
+  ChronicConditionItem,
+  FoodItem,
+  FoodSource,
+  FoodSubmission,
+  GpsTrackingMode,
+  IngredientItem,
+  KalloUser,
+  NotificationItem,
+  PushCampaignItem,
+  PushCampaignStatus,
+  SubmissionStatus,
+  UserRole,
+  UserStatus,
+} from '../types/kallo';
+import { resolveBadgeIconPreset } from '../constants/badgeIcons';
+
+export interface AuthUserProfile {
+  id: string;
+  name: string;
+  email: string;
+  role: UserRole;
+  status: UserStatus;
+  initials: string;
+}
+
+export interface NormalizedPagedResult<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  raw: Record<string, unknown>;
+}
+
+function isRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === 'object' && val !== null && !Array.isArray(val);
+}
+
+export function buildApiUrl(baseUrl: string | undefined, path: string): string {
+  const cleanBase = (baseUrl ?? '').trim().replace(/\/+$/, '');
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  return cleanBase ? `${cleanBase}${cleanPath}` : cleanPath;
+}
+
+export function unwrapSpringPayload<T = unknown>(raw: unknown): T {
+  if (!isRecord(raw)) return raw as T;
+  if ('data' in raw && raw.data !== undefined && !('id' in raw && 'name' in raw)) {
+    const looksLikeWrapper =
+      'success' in raw ||
+      'code' in raw ||
+      'status' in raw ||
+      'message' in raw ||
+      'timestamp' in raw ||
+      Object.keys(raw).length <= 2;
+    if (looksLikeWrapper) {
+      return raw.data as T;
+    }
+  }
+  return raw as T;
+}
+
+const GENERIC_SPRING_MESSAGES = new Set([
+  'no message available',
+  'bad request',
+  'unauthorized',
+  'forbidden',
+  'not found',
+  'method not allowed',
+  'conflict',
+  'unprocessable entity',
+  'too many requests',
+  'internal server error',
+  'bad gateway',
+  'service unavailable',
+  'gateway timeout',
+]);
+
+function isGenericSpringPhrase(value: string): boolean {
+  const normalized = value.trim().toLowerCase();
+  return !normalized || GENERIC_SPRING_MESSAGES.has(normalized);
+}
+
+export function extractSpringErrorMessage(raw: unknown, status: number): string {
+  if (typeof raw === 'string' && raw.trim()) return raw.trim();
+  if (!isRecord(raw)) return `HTTP ${status}`;
+
+  if (typeof raw.detail === 'string' && raw.detail.trim() && !isGenericSpringPhrase(raw.detail)) {
+    return raw.detail.trim();
+  }
+  if (typeof raw.message === 'string' && raw.message.trim() && !isGenericSpringPhrase(raw.message)) {
+    return raw.message.trim();
+  }
+
+  if (Array.isArray(raw.errors) && raw.errors.length > 0) {
+    const msgs = raw.errors
+      .map((item) => {
+        if (typeof item === 'string') return item;
+        if (isRecord(item)) {
+          return String(item.defaultMessage ?? item.message ?? item.error ?? '').trim();
+        }
+        return '';
+      })
+      .filter(Boolean);
+    if (msgs.length > 0) return msgs.join('; ');
+  }
+
+  if (isRecord(raw.errors)) {
+    const msgs = Object.entries(raw.errors)
+      .map(([k, v]) => `${k}: ${String(v)}`)
+      .filter(Boolean);
+    if (msgs.length > 0) return msgs.join('; ');
+  }
+
+  if (typeof raw.error === 'string' && raw.error.trim()) return raw.error.trim();
+  if (typeof raw.detail === 'string' && raw.detail.trim()) return raw.detail.trim();
+  if (typeof raw.message === 'string' && raw.message.trim()) return raw.message.trim();
+  if (typeof raw.title === 'string' && raw.title.trim()) return raw.title.trim();
+  return `HTTP ${status}`;
+}
+
+export function deriveInitials(name: string, email = ''): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
+  if (parts.length === 1 && parts[0].length >= 2) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  if (email.trim()) {
+    return email.trim().slice(0, 2).toUpperCase();
+  }
+  return 'AD';
+}
+
+export function normalizeAuthUser(rawUser: unknown): AuthUserProfile {
+  const u = isRecord(rawUser) ? rawUser : {};
+  const rawName = [u.name, u.displayName, u.fullName, u.username].find(
+    (v): v is string => typeof v === 'string' && v.trim().length > 0
+  );
+  const name = rawName ? rawName.trim() : 'Admin';
+  const email = typeof u.email === 'string' ? u.email : '';
+  const roleRaw = String(u.role ?? 'ADMIN').toUpperCase();
+  const role: UserRole = roleRaw === 'USER' ? 'USER' : 'ADMIN';
+  const statusRaw = String(u.status ?? 'active').toLowerCase();
+  const status: UserStatus = statusRaw === 'locked' ? 'locked' : 'active';
+  const initials =
+    typeof u.initials === 'string' && u.initials.trim()
+      ? u.initials.trim()
+      : deriveInitials(name, email);
+
+  return {
+    id: String(u.id ?? 'ADMIN'),
+    name,
+    email,
+    role,
+    status,
+    initials,
+  };
+}
+
+export function normalizeAuthResult(raw: unknown): { token: string; user: AuthUserProfile } {
+  const payload = unwrapSpringPayload<unknown>(raw);
+  const obj = isRecord(payload) ? payload : {};
+  const token = String(obj.token ?? obj.accessToken ?? obj.jwt ?? '');
+  const rawUser = obj.user ?? obj.admin ?? obj.profile ?? obj;
+  return {
+    token,
+    user: normalizeAuthUser(rawUser),
+  };
+}
+
+export function normalizeListResult<T>(raw: unknown): T[] {
+  const payload = unwrapSpringPayload<unknown>(raw);
+  if (Array.isArray(payload)) return payload as T[];
+  if (isRecord(payload)) {
+    if (Array.isArray(payload.items)) return payload.items as T[];
+    if (Array.isArray(payload.content)) return payload.content as T[];
+    if (Array.isArray(payload.list)) return payload.list as T[];
+    if (Array.isArray(payload.data)) return payload.data as T[];
+  }
+  return [];
+}
+
+export function normalizePagedResult<T>(
+  raw: unknown,
+  fallbackPage = 1,
+  fallbackPageSize = 50
+): NormalizedPagedResult<T> {
+  const payload = unwrapSpringPayload<unknown>(raw);
+  if (Array.isArray(payload)) {
+    const items = payload as T[];
+    return {
+      items,
+      total: items.length,
+      page: fallbackPage,
+      pageSize: items.length || fallbackPageSize,
+      totalPages: 1,
+      raw: {},
+    };
+  }
+
+  const obj = isRecord(payload) ? payload : {};
+  const isSpringPage = Array.isArray(obj.content);
+  const items = (
+    Array.isArray(obj.items)
+      ? obj.items
+      : isSpringPage
+        ? obj.content
+        : Array.isArray(obj.data)
+          ? obj.data
+          : []
+  ) as T[];
+
+  const total = Number(obj.total ?? obj.totalElements ?? items.length) || 0;
+  const pageSize = Number(obj.pageSize ?? obj.size ?? fallbackPageSize) || fallbackPageSize;
+  const page =
+    typeof obj.page === 'number'
+      ? obj.page
+      : isSpringPage && typeof obj.number === 'number'
+        ? obj.number + 1
+        : fallbackPage;
+  const totalPages =
+    Number(obj.totalPages) || Math.max(1, Math.ceil(total / Math.max(1, pageSize)));
+
+  return {
+    items,
+    total,
+    page,
+    pageSize,
+    totalPages,
+    raw: obj,
+  };
+}
+
+export function normalizeEntityResult<T>(raw: unknown, wrapperKeys: string[]): T {
+  const payload = unwrapSpringPayload<unknown>(raw);
+  if (isRecord(payload)) {
+    for (const key of wrapperKeys) {
+      if (key in payload && payload[key] !== undefined) {
+        return payload[key] as T;
+      }
+    }
+  }
+  return payload as T;
+}
+
+function formatDateShort(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim()) return '—';
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}T/.test(trimmed)) {
+    return trimmed.slice(0, 10);
+  }
+  return trimmed;
+}
+
+export function normalizeKalloUser(raw: unknown): KalloUser {
+  const u = isRecord(raw) ? raw : {};
+  const email = typeof u.email === 'string' ? u.email : '';
+  const rawName = [u.name, u.displayName, u.fullName, u.username].find(
+    (v): v is string => typeof v === 'string' && v.trim().length > 0
+  );
+  const name = rawName ? rawName.trim() : email || 'User';
+  const roleRaw = String(u.role ?? 'USER').toUpperCase();
+  const role: UserRole = roleRaw === 'ADMIN' ? 'ADMIN' : 'USER';
+  const statusRaw = String(u.status ?? 'ACTIVE').toUpperCase();
+  const status: UserStatus = statusRaw === 'LOCKED' || statusRaw === 'DISABLED' ? 'locked' : 'active';
+  const providerRaw = String(u.provider ?? u.authProvider ?? 'EMAIL').toUpperCase();
+  const provider = providerRaw === 'GOOGLE' || Boolean(u.googleLinked) ? 'google' : 'email';
+  const verified = Boolean(u.verified ?? u.emailVerified ?? false);
+
+  return {
+    id: String(u.id ?? ''),
+    name,
+    email,
+    phone: typeof u.phone === 'string' ? u.phone : '',
+    avatar: typeof u.avatar === 'string' ? u.avatar : typeof u.avatarUrl === 'string' ? u.avatarUrl : undefined,
+    initials: typeof u.initials === 'string' && u.initials.trim() ? u.initials.trim() : deriveInitials(name, email),
+    avatarBg: typeof u.avatarBg === 'string' && u.avatarBg ? u.avatarBg : 'bg-primary-fixed',
+    avatarText: typeof u.avatarText === 'string' && u.avatarText ? u.avatarText : 'text-primary',
+    provider,
+    verified,
+    role,
+    status,
+    goal: typeof u.goal === 'string' && u.goal ? u.goal : '—',
+    tdee: Number(u.tdee ?? 0) || 0,
+    kPoints: Number(u.kPoints ?? u.points ?? 0) || 0,
+    createdAt: formatDateShort(u.createdAt),
+    lastLogin: formatDateShort(u.lastLogin ?? u.lastLoginAt ?? u.createdAt),
+    securityLevel: typeof u.securityLevel === 'string' && u.securityLevel ? u.securityLevel : verified ? 'Standard' : 'Unverified',
+    twoFactorEnabled: Boolean(u.twoFactorEnabled ?? false),
+    sessions: Array.isArray(u.sessions) ? u.sessions : [],
+    auditLogs: Array.isArray(u.auditLogs) ? u.auditLogs : [],
+  };
+}
+
+export function normalizeFoodItem(raw: unknown): FoodItem {
+  const f = isRecord(raw) ? raw : {};
+  const sourceRaw = String(f.source ?? 'SYSTEM').toUpperCase();
+  const source: FoodSource =
+    sourceRaw === 'USER'
+      ? 'user'
+      : sourceRaw === 'BARCODE' || sourceRaw === 'OPEN_FOOD_FACTS'
+        ? 'barcode'
+        : 'system';
+
+  return {
+    id: String(f.id ?? ''),
+    name: String(f.name ?? ''),
+    englishName: typeof f.englishName === 'string' ? f.englishName : undefined,
+    category: String(f.category ?? 'OTHER'),
+    source,
+    barcode: typeof f.barcode === 'string' ? f.barcode : undefined,
+    price:
+      typeof f.price === 'number'
+        ? f.price
+        : typeof f.referencePriceVnd === 'number'
+          ? f.referencePriceVnd
+          : undefined,
+    image: String(f.image ?? f.imageUrl ?? ''),
+    portionLabel: String(f.portionLabel ?? f.defaultServingName ?? '100g'),
+    portionGrams: Number(f.portionGrams ?? f.defaultServingGrams ?? 100) || 100,
+    kcalPer100g: Number(f.kcalPer100g ?? f.caloriesPer100g ?? f.caloriesPerServing ?? 0) || 0,
+    proteinPer100g: Number(f.proteinPer100g ?? 0) || 0,
+    carbPer100g: Number(f.carbPer100g ?? f.carbsPer100g ?? 0) || 0,
+    fatPer100g: Number(f.fatPer100g ?? 0) || 0,
+    fiberPer100g: Number(f.fiberPer100g ?? 0) || 0,
+    sodiumPer100g: Number(f.sodiumPer100g ?? 0) || 0,
+    meals: Array.isArray(f.meals) ? f.meals : [],
+    allergens: Array.isArray(f.allergens) ? f.allergens : [],
+    ingredients: Array.isArray(f.ingredients) ? f.ingredients : [],
+    hidden: Boolean(f.hidden ?? false),
+    isDraft: typeof f.isDraft === 'boolean' ? f.isDraft : undefined,
+    updatedAt: formatDateShort(f.updatedAt ?? f.createdAt),
+  };
+}
+
+export function normalizeFoodSubmission(raw: unknown): FoodSubmission {
+  const s = isRecord(raw) ? raw : {};
+  const statusRaw = String(s.status ?? 'PENDING').toLowerCase();
+  const status: SubmissionStatus =
+    statusRaw === 'approved' ? 'approved' : statusRaw === 'rejected' ? 'rejected' : 'pending';
+
+  return {
+    id: String(s.id ?? ''),
+    foodName: String(s.foodName ?? s.name ?? ''),
+    category: String(s.category ?? 'OTHER'),
+    submitterName: String(s.submitterName ?? s.userDisplayName ?? 'User'),
+    submitterId: String(s.submitterId ?? s.userId ?? ''),
+    submitterAvatar: String(s.submitterAvatar ?? ''),
+    submittedAt: formatDateShort(s.submittedAt ?? s.createdAt),
+    aiConfidence: Number(s.aiConfidence ?? 0) || 0,
+    image: String(s.image ?? s.imageUrl ?? ''),
+    portionLabel: String(s.portionLabel ?? s.defaultServingName ?? '100g'),
+    portionGrams: Number(s.portionGrams ?? s.defaultServingGrams ?? 100) || 100,
+    kcal: Number(s.kcal ?? s.caloriesPerServing ?? 0) || 0,
+    protein: Number(s.protein ?? s.proteinPer100g ?? 0) || 0,
+    carb: Number(s.carb ?? s.carbsPer100g ?? 0) || 0,
+    fat: Number(s.fat ?? s.fatPer100g ?? 0) || 0,
+    fiber: Number(s.fiber ?? s.fiberPer100g ?? 0) || 0,
+    sodium: Number(s.sodium ?? s.sodiumPer100g ?? 0) || 0,
+    ingredients: Array.isArray(s.ingredients) ? s.ingredients : [],
+    duplicateWarning: isRecord(s.duplicateWarning) ? (s.duplicateWarning as FoodSubmission['duplicateWarning']) : undefined,
+    status,
+    rejectReason: typeof s.rejectReason === 'string' ? s.rejectReason : undefined,
+    reviewerNote: typeof s.reviewerNote === 'string' ? s.reviewerNote : undefined,
+  };
+}
+
+export function normalizeIngredientItem(raw: unknown): IngredientItem {
+  const i = isRecord(raw) ? raw : {};
+  return {
+    id: String(i.id ?? ''),
+    name: String(i.name ?? i.code ?? ''),
+    group: String(i.group ?? i.code ?? 'Chung'),
+    unit: String(i.unit ?? '100g'),
+    kcal: Number(i.kcal ?? i.caloriesPer100g ?? 0) || 0,
+    protein: Number(i.protein ?? i.proteinPer100g ?? 0) || 0,
+    carb: Number(i.carb ?? i.carbsPer100g ?? 0) || 0,
+    fat: Number(i.fat ?? i.fatPer100g ?? 0) || 0,
+    fiber: Number(i.fiber ?? i.fiberPer100g ?? 0) || 0,
+    sodium: Number(i.sodium ?? i.sodiumPer100g ?? 0) || 0,
+    isAllergen: Boolean(i.isAllergen ?? false),
+    allergens: Array.isArray(i.allergens) ? i.allergens : [],
+    active: Boolean(i.active ?? i.isActive ?? true),
+    usedInDishes: Number(i.usedInDishes ?? i.usageCount ?? 0) || 0,
+  };
+}
+
+const BACKEND_ACTIVITY_CATEGORY_MAP: Record<string, ActivityCategory> = {
+  WALKING: 'Đi bộ',
+  RUNNING: 'Chạy',
+  CYCLING: 'Đạp xe',
+  SWIMMING: 'Bơi',
+  GYM: 'Gym',
+  CARDIO: 'Gym',
+  MIND_BODY: 'Thân và tâm',
+  SPORT: 'Thể thao',
+  SPORTS: 'Thể thao',
+  OTHER: 'Thể thao',
+};
+
+export function normalizeActivityTypeItem(raw: unknown): ActivityTypeItem {
+  const a = isRecord(raw) ? raw : {};
+  const code = String(a.code ?? a.id ?? '');
+  const name = String(a.name ?? a.nameVi ?? code ?? 'Activity');
+  const englishName = String(a.englishName ?? a.nameEn ?? '');
+  const rawCat = String(a.category ?? 'OTHER');
+  const category: ActivityCategory =
+    BACKEND_ACTIVITY_CATEGORY_MAP[rawCat.toUpperCase()] ??
+    (rawCat as ActivityCategory);
+  const gpsMode: GpsTrackingMode =
+    a.gpsMode === 'gps' || a.gpsMode === 'laps' || a.gpsMode === 'none'
+      ? a.gpsMode
+      : a.hasDistance
+        ? category === 'Bơi'
+          ? 'laps'
+          : 'gps'
+        : 'none';
+
+  return {
+    id: String(a.id ?? code),
+    code,
+    name,
+    englishName,
+    category,
+    image: typeof a.image === 'string' ? a.image : typeof a.imageUrl === 'string' ? a.imageUrl : undefined,
+    metLight: Number(a.metLight ?? 0) || 0,
+    metModerate: Number(a.metModerate ?? 0) || 0,
+    metVigorous: Number(a.metVigorous ?? 0) || 0,
+    gpsMode,
+    displayOrder: Number(a.displayOrder ?? a.sortOrder ?? 0) || 0,
+    icon: String(a.icon ?? 'activity'),
+    iconBg: String(a.iconBg ?? 'bg-primary-fixed'),
+    iconColor: String(a.iconColor ?? 'text-primary'),
+    categoryBg: String(a.categoryBg ?? 'bg-surface-container'),
+    categoryColor: String(a.categoryColor ?? 'text-on-surface-variant'),
+    active: Boolean(a.active ?? true),
+  };
+}
+
+export function normalizeChronicConditionItem(raw: unknown): ChronicConditionItem {
+  const c = isRecord(raw) ? raw : {};
+  const hasRules = Boolean(c.hasMenuRules ?? false);
+  return {
+    id: String(c.id ?? c.code ?? ''),
+    code: String(c.code ?? ''),
+    name: String(c.name ?? c.code ?? ''),
+    description: String(c.description ?? ''),
+    badgeText: String(c.badgeText ?? (hasRules ? 'Có quy tắc thực đơn' : 'Danh mục chuẩn')),
+    badgeTone:
+      c.badgeTone === 'danger' || c.badgeTone === 'secondary' || c.badgeTone === 'neutral'
+        ? c.badgeTone
+        : hasRules
+          ? 'secondary'
+          : 'neutral',
+    secondaryBadge: typeof c.secondaryBadge === 'string' ? c.secondaryBadge : undefined,
+    highlightText: String(c.highlightText ?? (c.menuRuleEffect ? String(c.menuRuleEffect) : '—')),
+    highlightIcon: String(c.highlightIcon ?? 'shield'),
+    highlightTone:
+      c.highlightTone === 'primary' ||
+      c.highlightTone === 'tertiary' ||
+      c.highlightTone === 'danger' ||
+      c.highlightTone === 'neutral'
+        ? c.highlightTone
+        : 'primary',
+    affectedUsers: Number(c.affectedUsers ?? c.userCount ?? 0) || 0,
+    sodiumLimitMg: typeof c.sodiumLimitMg === 'number' ? c.sodiumLimitMg : undefined,
+    active: Boolean(c.active ?? true),
+  };
+}
+
+export function normalizeBadgeItem(raw: unknown): BadgeItem {
+  const b = isRecord(raw) ? raw : {};
+  const ruleType = String(b.ruleType ?? 'STREAK_DAYS') as BadgeRuleType;
+  const code = String(b.code ?? '');
+  const preset = resolveBadgeIconPreset(typeof b.iconKey === 'string' ? b.iconKey : null, code);
+  return {
+    id: String(b.id ?? ''),
+    code,
+    name: String(b.name ?? code),
+    description: String(b.description ?? ''),
+    iconKey: preset.key,
+    iconBg: typeof b.iconBg === 'string' && b.iconBg ? b.iconBg : preset.bg,
+    iconColor: typeof b.iconColor === 'string' && b.iconColor ? b.iconColor : preset.color,
+    ruleType,
+    ruleLabel: String(b.ruleLabel ?? ruleType),
+    threshold: typeof b.threshold === 'number' ? b.threshold : null,
+    kPoints: Number(b.kPoints ?? b.points ?? 0) || 0,
+    displayOrder: Number(b.displayOrder ?? b.sortOrder ?? 0) || 0,
+    earnedCount: Number(b.earnedCount ?? 0) || 0,
+    active: Boolean(b.active ?? true),
+  };
+}
+
+export function normalizeChallengeItem(raw: unknown): ChallengeItem {
+  const c = isRecord(raw) ? raw : {};
+  const participants = Number(c.participants ?? c.participantCount ?? 0) || 0;
+  const completed = Number(c.completedCount ?? 0) || 0;
+  const computedRate = participants > 0 ? Math.round((completed / participants) * 100) : 0;
+  const rawStatus = String(c.status ?? c.state ?? 'ONGOING').toLowerCase();
+  const status: ChallengeStatus =
+    rawStatus === 'upcoming' ? 'upcoming' : rawStatus === 'ended' ? 'ended' : 'ongoing';
+  const metric = String(c.metric ?? 'STEPS_COUNT') as ChallengeMetric;
+
+  return {
+    id: String(c.id ?? ''),
+    code: String(c.code ?? c.id ?? ''),
+    name: String(c.name ?? c.title ?? ''),
+    description: String(c.description ?? ''),
+    metric,
+    metricLabel: String(c.metricLabel ?? metric),
+    targetValue: Number(c.targetValue ?? c.target ?? 0) || 0,
+    unit: String(c.unit ?? ''),
+    startDate: String(c.startDate ?? ''),
+    endDate: String(c.endDate ?? ''),
+    rewardPoints: Number(c.rewardPoints ?? c.pointsReward ?? 0) || 0,
+    participants,
+    completionRate: typeof c.completionRate === 'number' ? c.completionRate : computedRate,
+    status,
+    active: Boolean(c.active ?? true),
+  };
+}
+
+export function normalizePushCampaignItem(raw: unknown): PushCampaignItem {
+  const p = isRecord(raw) ? raw : {};
+  const rawStatus = String(p.status ?? 'DRAFT').toUpperCase();
+  const status: PushCampaignStatus =
+    rawStatus === 'SENT' || rawStatus === 'COMPLETED'
+      ? 'sent'
+      : rawStatus === 'SCHEDULED'
+        ? 'scheduled'
+        : rawStatus === 'FAILED'
+          ? 'failed'
+          : 'draft';
+  const recipientsCount = Number(p.recipientsCount ?? p.targetedUsers ?? p.estimatedUsers ?? 0) || 0;
+  const readCount = Number(p.liveReadCount ?? 0) || 0;
+  const readRate =
+    typeof p.readRate === 'number'
+      ? p.readRate
+      : recipientsCount > 0 && readCount > 0
+        ? Math.round((readCount / recipientsCount) * 100)
+        : null;
+
+  return {
+    id: String(p.id ?? ''),
+    title: String(p.title ?? p.titleVi ?? p.titleEn ?? p.name ?? ''),
+    body: String(p.body ?? p.bodyVi ?? p.bodyEn ?? ''),
+    audienceLabel: String(p.audienceLabel ?? 'Tất cả người dùng'),
+    audienceKey:
+      p.audienceKey === 'all' ||
+      p.audienceKey === 'vip' ||
+      p.audienceKey === 'diabetes' ||
+      p.audienceKey === 'bp' ||
+      p.audienceKey === 'inactive' ||
+      p.audienceKey === 'custom'
+        ? p.audienceKey
+        : 'all',
+    audienceBadgeCls: String(p.audienceBadgeCls ?? 'bg-surface-container text-on-surface-variant'),
+    timeDisplay: formatDateShort(p.timeDisplay ?? p.scheduledAt ?? p.completedAt ?? p.createdAt),
+    timeSubtext: String(p.timeSubtext ?? ''),
+    recipientsCount,
+    recipientsSubtext: String(p.recipientsSubtext ?? ''),
+    readRate,
+    readCountText: typeof p.readCountText === 'string' ? p.readCountText : undefined,
+    status,
+    icon: String(p.icon ?? 'bell'),
+    iconBg: String(p.iconBg ?? 'bg-primary-fixed'),
+    iconColor: String(p.iconColor ?? 'text-primary'),
+    deepLink: String(p.deepLink ?? ''),
+    bannerImage: typeof p.bannerImage === 'string' ? p.bannerImage : undefined,
+  };
+}
+
+export function normalizeNotificationItem(raw: unknown): NotificationItem {
+  const n = isRecord(raw) ? raw : {};
+  return {
+    id: String(n.id ?? ''),
+    title: String(n.title ?? ''),
+    message: String(n.message ?? n.body ?? ''),
+    category:
+      n.category === 'moderation' ||
+      n.category === 'security' ||
+      n.category === 'system' ||
+      n.category === 'gamification'
+        ? n.category
+        : 'system',
+    timeAgo: String(n.timeAgo ?? formatDateShort(n.createdAt)),
+    read: Boolean(n.read ?? n.isRead ?? false),
+    targetRoute: typeof n.targetRoute === 'string' ? (n.targetRoute as NotificationItem['targetRoute']) : undefined,
+  };
+}

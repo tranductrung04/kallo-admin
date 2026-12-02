@@ -1,0 +1,743 @@
+import {
+  ActivityTypeItem,
+  BadgeItem,
+  ChallengeItem,
+  ChronicConditionItem,
+  FoodItem,
+  FoodSubmission,
+  IngredientItem,
+  KalloUser,
+  NotificationItem,
+  PushCampaignItem,
+  UserRole,
+  UserStatus,
+} from '../types/kallo';
+import {
+  AuthUserProfile,
+  buildApiUrl,
+  extractSpringErrorMessage,
+  normalizeActivityTypeItem,
+  normalizeAuthResult,
+  normalizeAuthUser,
+  normalizeBadgeItem,
+  normalizeChallengeItem,
+  normalizeChronicConditionItem,
+  normalizeEntityResult,
+  normalizeFoodItem,
+  normalizeFoodSubmission,
+  normalizeIngredientItem,
+  normalizeKalloUser,
+  normalizeListResult,
+  normalizeNotificationItem,
+  normalizePagedResult,
+  normalizePushCampaignItem,
+  unwrapSpringPayload,
+} from './springAdapter';
+
+export type { AuthUserProfile };
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export interface DashboardPayload {
+  timeframe: '7d' | '30d' | '90d';
+  kpis: {
+    totalUsers: string;
+    activeToday: string;
+    mealLogs: string;
+    newPending: number;
+    growthUsers: string;
+    growthActive: string;
+    growthLogs: string;
+    totalUsersCount: number;
+    pendingReviewCount: number;
+  };
+  lineLabels: string[];
+  lineValues: number[];
+  barLabels: string[];
+  barValues: number[];
+  featuredChallenge?: ChallengeItem;
+  pendingReviewCount: number;
+  recentUsers: KalloUser[];
+}
+
+export interface UsersListResponse {
+  items: KalloUser[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  stats?: {
+    totalUsers: number;
+    activeUsers: number;
+    lockedCount: number;
+    adminCount: number;
+  };
+}
+
+export interface FoodsListResponse {
+  items: FoodItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  categories?: string[];
+  pendingReviewCount?: number;
+}
+
+export function getApiBaseUrl(): string {
+  const envUrl =
+    typeof import.meta !== 'undefined' && import.meta.env
+      ? (import.meta.env.VITE_API_BASE_URL as string | undefined)
+      : undefined;
+  const trimmed = envUrl?.trim();
+  if (!trimmed) {
+    throw new ApiError(0, 'NETWORK_ERROR');
+  }
+  return trimmed;
+}
+
+// Keep auth token in memory only (never in localStorage/sessionStorage)
+let inMemoryAuthToken: string | null = null;
+let unauthorizedHandler: (() => void) | null = null;
+
+export function setAuthToken(token: string | null): void {
+  inMemoryAuthToken = token;
+}
+
+export function getAuthToken(): string | null {
+  return inMemoryAuthToken;
+}
+
+export function setOnUnauthorized(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
+async function requestRaw<T>(
+  path: string,
+  options: RequestInit = {},
+  { skipAuthRedirect = false }: { skipAuthRedirect?: boolean } = {}
+): Promise<T> {
+  const headers = new Headers(options.headers);
+  if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json');
+  }
+  if (!headers.has('Accept')) {
+    headers.set('Accept', 'application/json');
+  }
+  if (inMemoryAuthToken) {
+    headers.set('Authorization', `Bearer ${inMemoryAuthToken}`);
+  }
+
+  let res: Response;
+  let targetUrl = '';
+  try {
+    targetUrl = buildApiUrl(getApiBaseUrl(), path);
+    if (/\.ngrok(?:-free)?\.(?:dev|app|io)\b/i.test(targetUrl) && !headers.has('ngrok-skip-browser-warning')) {
+      headers.set('ngrok-skip-browser-warning', 'true');
+    }
+    res = await fetch(targetUrl, {
+      ...options,
+      headers,
+    });
+  } catch (err) {
+    if (typeof window !== 'undefined' && targetUrl) {
+      const isHttpsToLocal =
+        window.location.protocol === 'https:' && /^http:\/\/(127\.0\.0\.1|localhost)\b/i.test(targetUrl);
+      console.error(
+        `[Kallo API] Request failed: ${targetUrl}`,
+        isHttpsToLocal
+          ? '(HTTPS -> HTTP local requires CORS + Access-Control-Allow-Private-Network: true, or run frontend locally)'
+          : '(Check backend status, CORS, or 127.0.0.1 vs localhost)',
+        err
+      );
+    }
+    throw new ApiError(0, 'NETWORK_ERROR');
+  }
+
+  const text = await res.text();
+  let data: unknown = null;
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      const trimmedText = text.trim();
+      const looksLikeHtml =
+        /^<!doctype\b/i.test(trimmedText) ||
+        /^<html\b/i.test(trimmedText) ||
+        /<\/(html|body|head|title|div|p|h1)>/i.test(trimmedText);
+      data = looksLikeHtml ? null : { error: trimmedText };
+    }
+  }
+
+  if (!res.ok) {
+    const message = extractSpringErrorMessage(data, res.status);
+    if (res.status === 401 && !skipAuthRedirect && unauthorizedHandler) {
+      unauthorizedHandler();
+    }
+    throw new ApiError(res.status, message);
+  }
+
+  return data as T;
+}
+
+function normalizeIdForPath(rawId: string): string {
+  return encodeURIComponent(rawId.trim().replace(/^#/, ''));
+}
+
+function toZeroBasedPage(page?: number): number {
+  return Math.max(0, (page ?? 1) - 1);
+}
+
+function normalizeUserStatusFilter(status?: string): string | undefined {
+  if (!status || status.toUpperCase() === 'ALL') return undefined;
+  const upper = status.toUpperCase();
+  if (upper === 'LOCKED' || upper === 'DISABLED') return 'DISABLED';
+  if (upper === 'ACTIVE') return 'ACTIVE';
+  return upper;
+}
+
+function normalizeEnumFilter(value?: string): string | undefined {
+  if (!value) return undefined;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.toUpperCase() === 'ALL') return undefined;
+  return trimmed.toUpperCase();
+}
+
+function extractZeroBasedPage(rawObj: Record<string, unknown>, fallbackPage: number): number {
+  if (typeof rawObj.page === 'number') {
+    return rawObj.page + 1;
+  }
+  return fallbackPage;
+}
+
+export const kalloApi = {
+  // Auth
+  login: async (body: { email: string; password: string }) => {
+    const raw = await requestRaw<unknown>(
+      '/auth/login',
+      { method: 'POST', body: JSON.stringify(body) },
+      { skipAuthRedirect: true }
+    );
+    return normalizeAuthResult(raw);
+  },
+  logout: () => requestRaw<{ ok: boolean }>('/auth/logout', { method: 'POST' }, { skipAuthRedirect: true }),
+  forgotPassword: async (email: string) => {
+    const raw = await requestRaw<unknown>(
+      '/auth/forgot-password',
+      { method: 'POST', body: JSON.stringify({ email }) },
+      { skipAuthRedirect: true }
+    );
+    const unwrapped = unwrapSpringPayload<Record<string, unknown>>(raw);
+    return {
+      ok: Boolean(unwrapped?.ok ?? true),
+      message: typeof unwrapped?.message === 'string' ? unwrapped.message : '',
+    };
+  },
+  getMe: async () => {
+    const raw = await requestRaw<unknown>('/users/me');
+    const entity = normalizeEntityResult<unknown>(raw, ['user', 'admin', 'profile']);
+    return { user: normalizeAuthUser(entity) };
+  },
+
+  // Dashboard (composed from real kallo-backend admin endpoints)
+  getDashboard: async (timeframe: '7d' | '30d' | '90d' = '7d'): Promise<DashboardPayload> => {
+    const days = timeframe === '90d' ? 90 : timeframe === '30d' ? 30 : 7;
+    const [overviewRes, usersRes, pendingSubsRes, challengesRes] = await Promise.allSettled([
+      requestRaw<unknown>(`/admin/gamification/overview?days=${days}`),
+      requestRaw<unknown>('/admin/users?page=0&size=5&sort=createdAt,desc'),
+      requestRaw<unknown>('/admin/food-submissions?status=PENDING&page=0&size=1'),
+      requestRaw<unknown>('/admin/challenges?active=true&page=0&size=1'),
+    ]);
+
+    const overview =
+      overviewRes.status === 'fulfilled'
+        ? unwrapSpringPayload<Record<string, unknown>>(overviewRes.value) ?? {}
+        : {};
+    const usersPaged =
+      usersRes.status === 'fulfilled'
+        ? normalizePagedResult<KalloUser>(usersRes.value, 1, 5)
+        : { items: [], total: 0, page: 1, pageSize: 5, totalPages: 1, raw: {} };
+    const pendingPaged =
+      pendingSubsRes.status === 'fulfilled'
+        ? normalizePagedResult<FoodSubmission>(pendingSubsRes.value, 1, 1)
+        : { items: [], total: 0, page: 1, pageSize: 1, totalPages: 1, raw: {} };
+    const activeChallenges =
+      challengesRes.status === 'fulfilled'
+        ? normalizeListResult<unknown>(challengesRes.value).map(normalizeChallengeItem)
+        : [];
+
+    const participation = (overview.participation ?? {}) as Record<string, unknown>;
+    const badges = (overview.badges ?? {}) as Record<string, unknown>;
+    const badgeAwardsByDay = Array.isArray(overview.badgeAwardsByDay)
+      ? (overview.badgeAwardsByDay as Array<Record<string, unknown>>)
+      : [];
+    const topChallenges = Array.isArray(overview.topChallenges)
+      ? (overview.topChallenges as Array<Record<string, unknown>>)
+      : [];
+
+    const totalUsersCount = usersPaged.total;
+    const pendingReviewCount = pendingPaged.total;
+    const participantUsers = Number(participation.participantUsers ?? 0) || 0;
+    const awardedInPeriod = Number(badges.awardedInPeriod ?? 0) || 0;
+
+    return {
+      timeframe,
+      kpis: {
+        totalUsers: totalUsersCount.toLocaleString(),
+        activeToday: participantUsers.toLocaleString(),
+        mealLogs: awardedInPeriod.toLocaleString(),
+        newPending: pendingReviewCount,
+        growthUsers: '+0%',
+        growthActive: '+0%',
+        growthLogs: '+0%',
+        totalUsersCount,
+        pendingReviewCount,
+      },
+      lineLabels: badgeAwardsByDay.map((d) => String(d.date ?? d.day ?? '')),
+      lineValues: badgeAwardsByDay.map((d) => Number(d.count ?? d.value ?? 0) || 0),
+      barLabels: topChallenges.map((c) => String(c.title ?? c.name ?? '')),
+      barValues: topChallenges.map((c) => Number(c.participants ?? c.count ?? 0) || 0),
+      featuredChallenge: activeChallenges[0],
+      pendingReviewCount,
+      recentUsers: usersPaged.items.map(normalizeKalloUser),
+    };
+  },
+
+  // Users
+  listUsers: async (params?: {
+    search?: string;
+    role?: string;
+    status?: string;
+    page?: number;
+    pageSize?: number;
+  }): Promise<UsersListResponse> => {
+    const qs = new URLSearchParams();
+    if (params?.search?.trim()) qs.set('q', params.search.trim());
+    const role = normalizeEnumFilter(params?.role);
+    if (role) qs.set('role', role);
+    const status = normalizeUserStatusFilter(params?.status);
+    if (status) qs.set('status', status);
+    qs.set('page', String(toZeroBasedPage(params?.page)));
+    qs.set('size', String(params?.pageSize ?? 50));
+    const query = qs.toString();
+    const raw = await requestRaw<unknown>(`/admin/users${query ? `?${query}` : ''}`);
+    const paged = normalizePagedResult<unknown>(raw, params?.page ?? 1, params?.pageSize ?? 50);
+    return {
+      items: paged.items.map(normalizeKalloUser),
+      total: paged.total,
+      page: extractZeroBasedPage(paged.raw, params?.page ?? 1),
+      pageSize: paged.pageSize,
+      totalPages: paged.totalPages,
+      stats: paged.raw.stats as UsersListResponse['stats'] | undefined,
+    };
+  },
+  getUser: async (id: string) => {
+    const raw = await requestRaw<unknown>(`/admin/users/${normalizeIdForPath(id)}`);
+    return { user: normalizeKalloUser(normalizeEntityResult<unknown>(raw, ['user', 'item'])) };
+  },
+  createUser: async (body: { name: string; email: string; password: string; role: UserRole; goal?: string }) => {
+    const raw = await requestRaw<unknown>('/admin/users', { method: 'POST', body: JSON.stringify(body) });
+    return { user: normalizeKalloUser(normalizeEntityResult<unknown>(raw, ['user', 'item'])) };
+  },
+  toggleUserLock: async (id: string, status?: UserStatus) => {
+    const encodedId = normalizeIdForPath(id);
+    let nextBackendStatus: 'ACTIVE' | 'DISABLED';
+    if (status) {
+      nextBackendStatus = status === 'locked' ? 'DISABLED' : 'ACTIVE';
+    } else {
+      const current = await requestRaw<unknown>(`/admin/users/${encodedId}`);
+      const entity = normalizeEntityResult<Record<string, unknown>>(current, ['user', 'item']);
+      const currentStatus = String(entity?.status ?? 'ACTIVE').toUpperCase();
+      nextBackendStatus = currentStatus === 'ACTIVE' ? 'DISABLED' : 'ACTIVE';
+    }
+    const raw = await requestRaw<unknown>(`/admin/users/${encodedId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: nextBackendStatus, reason: 'Updated by admin console' }),
+    });
+    return { user: normalizeKalloUser(normalizeEntityResult<unknown>(raw, ['user', 'item'])) };
+  },
+  assignUserRole: async (id: string, role: UserRole) => {
+    const raw = await requestRaw<unknown>(`/admin/users/${normalizeIdForPath(id)}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role, reason: 'Updated by admin console' }),
+    });
+    return { user: normalizeKalloUser(normalizeEntityResult<unknown>(raw, ['user', 'item'])) };
+  },
+  toggleTwoFactor: async (id: string) => {
+    const raw = await requestRaw<unknown>(`/admin/users/${normalizeIdForPath(id)}/two-factor`, { method: 'PATCH' });
+    return { user: normalizeKalloUser(normalizeEntityResult<unknown>(raw, ['user', 'item'])) };
+  },
+  revokeAllSessions: async (id: string) => {
+    const encodedId = normalizeIdForPath(id);
+    await requestRaw<unknown>(`/admin/users/${encodedId}/sessions/revoke-all`, { method: 'POST' });
+    const raw = await requestRaw<unknown>(`/admin/users/${encodedId}`);
+    return { user: normalizeKalloUser(normalizeEntityResult<unknown>(raw, ['user', 'item'])) };
+  },
+  revokeSingleSession: async (id: string, sessionId: string) => {
+    const encodedId = normalizeIdForPath(id);
+    await requestRaw<unknown>(
+      `/admin/users/${encodedId}/sessions/${encodeURIComponent(sessionId)}`,
+      { method: 'DELETE' }
+    );
+    const raw = await requestRaw<unknown>(`/admin/users/${encodedId}`);
+    return { user: normalizeKalloUser(normalizeEntityResult<unknown>(raw, ['user', 'item'])) };
+  },
+
+  // Foods
+  listFoods: async (params?: {
+    search?: string;
+    category?: string;
+    source?: string;
+    showHidden?: boolean;
+    page?: number;
+    pageSize?: number;
+  }): Promise<FoodsListResponse> => {
+    const qs = new URLSearchParams();
+    if (params?.search?.trim()) qs.set('q', params.search.trim());
+    const category = normalizeEnumFilter(params?.category);
+    if (category) qs.set('category', category);
+    const source = normalizeEnumFilter(params?.source);
+    if (source) qs.set('source', source);
+    qs.set('visibility', params?.showHidden ? 'ALL' : 'ACTIVE');
+    qs.set('page', String(toZeroBasedPage(params?.page)));
+    qs.set('size', String(params?.pageSize ?? 50));
+    const query = qs.toString();
+    const raw = await requestRaw<unknown>(`/admin/foods${query ? `?${query}` : ''}`);
+    const paged = normalizePagedResult<unknown>(raw, params?.page ?? 1, params?.pageSize ?? 50);
+    return {
+      items: paged.items.map(normalizeFoodItem),
+      total: paged.total,
+      page: extractZeroBasedPage(paged.raw, params?.page ?? 1),
+      pageSize: paged.pageSize,
+      totalPages: paged.totalPages,
+      categories: Array.isArray(paged.raw.categories) ? (paged.raw.categories as string[]) : undefined,
+      pendingReviewCount:
+        typeof paged.raw.pendingReviewCount === 'number' ? paged.raw.pendingReviewCount : undefined,
+    };
+  },
+  getFood: async (id: string) => {
+    const raw = await requestRaw<unknown>(`/admin/foods/${normalizeIdForPath(id)}`);
+    return { food: normalizeFoodItem(normalizeEntityResult<unknown>(raw, ['food', 'item'])) };
+  },
+  createFood: async (food: Partial<FoodItem> & { asDraft?: boolean }) => {
+    const raw = await requestRaw<unknown>('/admin/foods', { method: 'POST', body: JSON.stringify(food) });
+    return { food: normalizeFoodItem(normalizeEntityResult<unknown>(raw, ['food', 'item'])) };
+  },
+  updateFood: async (id: string, food: Partial<FoodItem> & { asDraft?: boolean }) => {
+    const raw = await requestRaw<unknown>(`/admin/foods/${normalizeIdForPath(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(food),
+    });
+    return { food: normalizeFoodItem(normalizeEntityResult<unknown>(raw, ['food', 'item'])) };
+  },
+  toggleFoodVisibility: async (id: string, hidden?: boolean) => {
+    const encodedId = normalizeIdForPath(id);
+    let shouldHide: boolean;
+    if (hidden !== undefined) {
+      shouldHide = hidden;
+    } else {
+      const current = await requestRaw<unknown>(`/admin/foods/${encodedId}`);
+      const entity = normalizeEntityResult<Record<string, unknown>>(current, ['food', 'item']);
+      const isCurrentlyHidden =
+        Boolean(entity?.hidden) ||
+        Boolean(entity?.deletedAt) ||
+        String(entity?.visibility ?? '').toUpperCase() === 'HIDDEN';
+      shouldHide = !isCurrentlyHidden;
+    }
+    const raw = shouldHide
+      ? await requestRaw<unknown>(`/admin/foods/${encodedId}/hide`, {
+          method: 'POST',
+          body: JSON.stringify({ reason: 'Hidden by admin console' }),
+        })
+      : await requestRaw<unknown>(`/admin/foods/${encodedId}/restore`, {
+          method: 'POST',
+        });
+    return { food: normalizeFoodItem(normalizeEntityResult<unknown>(raw, ['food', 'item'])) };
+  },
+  importFoods: async (items: Array<Record<string, unknown>>) => {
+    const raw = await requestRaw<unknown>('/admin/foods/import', {
+      method: 'POST',
+      body: JSON.stringify({ items }),
+    });
+    const unwrapped = unwrapSpringPayload<unknown>(raw);
+    if (Array.isArray(unwrapped)) {
+      return {
+        created: unwrapped.map(normalizeFoodItem),
+        errors: [] as Array<{ index: number; message: string }>,
+      };
+    }
+    const obj = (unwrapped ?? {}) as {
+      created?: unknown[];
+      items?: unknown[];
+      errors?: Array<{ index: number; message: string }>;
+    };
+    return {
+      created: (obj.created ?? obj.items ?? []).map(normalizeFoodItem),
+      errors: obj.errors ?? [],
+    };
+  },
+  listSubmissions: async (status?: string) => {
+    const qs = new URLSearchParams();
+    const normalizedStatus = normalizeEnumFilter(status) ?? 'PENDING';
+    qs.set('status', normalizedStatus);
+    qs.set('page', '0');
+    qs.set('size', '50');
+    const raw = await requestRaw<unknown>(`/admin/food-submissions?${qs.toString()}`);
+    return { items: normalizeListResult<unknown>(raw).map(normalizeFoodSubmission) };
+  },
+  approveSubmission: async (id: string, rewardCoin: boolean, food?: Partial<FoodItem>) => {
+    const raw = await requestRaw<unknown>(`/admin/food-submissions/${normalizeIdForPath(id)}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({ rewardCoin, food }),
+    });
+    const payload = unwrapSpringPayload<Record<string, unknown>>(raw) ?? {};
+    return {
+      submission: normalizeFoodSubmission(payload.submission ?? { id, status: 'approved' }),
+      food: normalizeFoodItem(payload.food ?? payload),
+    };
+  },
+  rejectSubmission: async (id: string, reason: string) => {
+    const raw = await requestRaw<unknown>(`/admin/food-submissions/${normalizeIdForPath(id)}/reject`, {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    });
+    return { submission: normalizeFoodSubmission(normalizeEntityResult<unknown>(raw, ['submission', 'item'])) };
+  },
+
+  // Ingredients
+  listIngredients: async () => {
+    const raw = await requestRaw<unknown>('/admin/ingredients?page=0&size=100');
+    return { items: normalizeListResult<unknown>(raw).map(normalizeIngredientItem) };
+  },
+  createIngredient: async (item: Partial<IngredientItem>) => {
+    const raw = await requestRaw<unknown>('/admin/ingredients', { method: 'POST', body: JSON.stringify(item) });
+    return { item: normalizeIngredientItem(normalizeEntityResult<unknown>(raw, ['item', 'ingredient'])) };
+  },
+  updateIngredient: async (id: string, item: Partial<IngredientItem>) => {
+    const raw = await requestRaw<unknown>(`/admin/ingredients/${normalizeIdForPath(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(item),
+    });
+    return { item: normalizeIngredientItem(normalizeEntityResult<unknown>(raw, ['item', 'ingredient'])) };
+  },
+  toggleIngredient: async (id: string) => {
+    const encodedId = normalizeIdForPath(id);
+    const current = await requestRaw<unknown>(`/admin/ingredients/${encodedId}`);
+    const entity = normalizeEntityResult<Record<string, unknown>>(current, ['item', 'ingredient']);
+    const action = entity?.active === false || entity?.isActive === false ? 'activate' : 'deactivate';
+    const raw = await requestRaw<unknown>(`/admin/ingredients/${encodedId}/${action}`, {
+      method: 'POST',
+      body: JSON.stringify({ reason: 'Updated by admin console' }),
+    });
+    return { item: normalizeIngredientItem(normalizeEntityResult<unknown>(raw, ['item', 'ingredient'])) };
+  },
+
+  // Activity Types
+  listActivities: async () => {
+    const raw = await requestRaw<unknown>('/admin/activity-types?page=0&size=100');
+    return { items: normalizeListResult<unknown>(raw).map(normalizeActivityTypeItem) };
+  },
+  createActivity: async (item: Partial<ActivityTypeItem>) => {
+    const raw = await requestRaw<unknown>('/admin/activity-types', { method: 'POST', body: JSON.stringify(item) });
+    return { item: normalizeActivityTypeItem(normalizeEntityResult<unknown>(raw, ['item', 'activityType'])) };
+  },
+  updateActivity: async (id: string, item: Partial<ActivityTypeItem>) => {
+    const raw = await requestRaw<unknown>(`/admin/activity-types/${normalizeIdForPath(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(item),
+    });
+    return { item: normalizeActivityTypeItem(normalizeEntityResult<unknown>(raw, ['item', 'activityType'])) };
+  },
+  toggleActivity: async (id: string) => {
+    const encodedId = normalizeIdForPath(id);
+    const current = await requestRaw<unknown>(`/admin/activity-types/${encodedId}`);
+    const entity = normalizeEntityResult<Record<string, unknown>>(current, ['item', 'activityType']);
+    const action = entity?.active === false ? 'activate' : 'deactivate';
+    const raw = await requestRaw<unknown>(`/admin/activity-types/${encodedId}/${action}`, {
+      method: 'POST',
+      body: JSON.stringify({ reason: 'Updated by admin console' }),
+    });
+    return { item: normalizeActivityTypeItem(normalizeEntityResult<unknown>(raw, ['item', 'activityType'])) };
+  },
+
+  // Chronic Conditions
+  listConditions: async () => {
+    const raw = await requestRaw<unknown>('/admin/chronic-conditions?page=0&size=100');
+    return { items: normalizeListResult<unknown>(raw).map(normalizeChronicConditionItem) };
+  },
+  createCondition: async (item: Partial<ChronicConditionItem>) => {
+    const raw = await requestRaw<unknown>('/admin/chronic-conditions', {
+      method: 'POST',
+      body: JSON.stringify(item),
+    });
+    return { item: normalizeChronicConditionItem(normalizeEntityResult<unknown>(raw, ['item', 'condition'])) };
+  },
+  updateCondition: async (id: string, item: Partial<ChronicConditionItem>) => {
+    const raw = await requestRaw<unknown>(`/admin/chronic-conditions/${normalizeIdForPath(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(item),
+    });
+    return { item: normalizeChronicConditionItem(normalizeEntityResult<unknown>(raw, ['item', 'condition'])) };
+  },
+  toggleCondition: async (id: string) => {
+    const encodedId = normalizeIdForPath(id);
+    const current = await requestRaw<unknown>(`/admin/chronic-conditions/${encodedId}`);
+    const entity = normalizeEntityResult<Record<string, unknown>>(current, ['item', 'condition']);
+    const action = entity?.active === false ? 'activate' : 'deactivate';
+    const raw = await requestRaw<unknown>(`/admin/chronic-conditions/${encodedId}/${action}`, {
+      method: 'POST',
+      body: JSON.stringify({ reason: 'Updated by admin console' }),
+    });
+    return { item: normalizeChronicConditionItem(normalizeEntityResult<unknown>(raw, ['item', 'condition'])) };
+  },
+
+  // Badges
+  listBadges: async () => {
+    const raw = await requestRaw<unknown>('/admin/badges?page=0&size=100');
+    return { items: normalizeListResult<unknown>(raw).map(normalizeBadgeItem) };
+  },
+  createBadge: async (item: Partial<BadgeItem>) => {
+    const raw = await requestRaw<unknown>('/admin/badges', { method: 'POST', body: JSON.stringify(item) });
+    return { item: normalizeBadgeItem(normalizeEntityResult<unknown>(raw, ['item', 'badge'])) };
+  },
+  updateBadge: async (id: string, item: Partial<BadgeItem>) => {
+    const raw = await requestRaw<unknown>(`/admin/badges/${normalizeIdForPath(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(item),
+    });
+    return { item: normalizeBadgeItem(normalizeEntityResult<unknown>(raw, ['item', 'badge'])) };
+  },
+  toggleBadge: async (id: string) => {
+    const encodedId = normalizeIdForPath(id);
+    const current = await requestRaw<unknown>(`/admin/badges/${encodedId}`);
+    const entity = normalizeEntityResult<Record<string, unknown>>(current, ['item', 'badge']);
+    const action = entity?.active === false ? 'activate' : 'deactivate';
+    const version = typeof entity?.version === 'number' ? entity.version : 0;
+    const raw = await requestRaw<unknown>(`/admin/badges/${encodedId}/${action}`, {
+      method: 'POST',
+      body: JSON.stringify({ version, reason: 'Updated by admin console' }),
+    });
+    return { item: normalizeBadgeItem(normalizeEntityResult<unknown>(raw, ['item', 'badge'])) };
+  },
+
+  // Challenges
+  listChallenges: async () => {
+    const raw = await requestRaw<unknown>('/admin/challenges?page=0&size=100');
+    return { items: normalizeListResult<unknown>(raw).map(normalizeChallengeItem) };
+  },
+  createChallenge: async (item: Partial<ChallengeItem>) => {
+    const raw = await requestRaw<unknown>('/admin/challenges', { method: 'POST', body: JSON.stringify(item) });
+    return { item: normalizeChallengeItem(normalizeEntityResult<unknown>(raw, ['item', 'challenge'])) };
+  },
+  updateChallenge: async (id: string, item: Partial<ChallengeItem>) => {
+    const raw = await requestRaw<unknown>(`/admin/challenges/${normalizeIdForPath(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(item),
+    });
+    return { item: normalizeChallengeItem(normalizeEntityResult<unknown>(raw, ['item', 'challenge'])) };
+  },
+  toggleChallenge: async (id: string) => {
+    const encodedId = normalizeIdForPath(id);
+    const current = await requestRaw<unknown>(`/admin/challenges/${encodedId}`);
+    const entity = normalizeEntityResult<Record<string, unknown>>(current, ['item', 'challenge']);
+    const action = entity?.active === false ? 'activate' : 'deactivate';
+    const version = typeof entity?.version === 'number' ? entity.version : 0;
+    const raw = await requestRaw<unknown>(`/admin/challenges/${encodedId}/${action}`, {
+      method: 'POST',
+      body: JSON.stringify({ version, reason: 'Updated by admin console' }),
+    });
+    return { item: normalizeChallengeItem(normalizeEntityResult<unknown>(raw, ['item', 'challenge'])) };
+  },
+
+  // Push Notifications
+  listCampaigns: async () => {
+    const raw = await requestRaw<unknown>('/admin/notifications/campaigns?page=0&size=50');
+    return { items: normalizeListResult<unknown>(raw).map(normalizePushCampaignItem) };
+  },
+  createCampaign: async (item: Partial<PushCampaignItem> & { mode?: 'send' | 'schedule' | 'draft' }) => {
+    const raw = await requestRaw<unknown>('/admin/notifications/campaigns', {
+      method: 'POST',
+      body: JSON.stringify(item),
+    });
+    return {
+      item: normalizePushCampaignItem(normalizeEntityResult<unknown>(raw, ['item', 'campaign', 'notification'])),
+    };
+  },
+  cancelSchedule: async (id: string) => {
+    const encodedId = normalizeIdForPath(id);
+    const current = await requestRaw<unknown>(`/admin/notifications/campaigns/${encodedId}`);
+    const entity = normalizeEntityResult<Record<string, unknown>>(current, ['item', 'campaign', 'notification']);
+    const version = typeof entity?.version === 'number' ? entity.version : 0;
+    const raw = await requestRaw<unknown>(`/admin/notifications/campaigns/${encodedId}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ version, reason: 'Cancelled by admin console' }),
+    });
+    return {
+      item: normalizePushCampaignItem(normalizeEntityResult<unknown>(raw, ['item', 'campaign', 'notification'])),
+    };
+  },
+  retryFailed: async (id: string) => {
+    const encodedId = normalizeIdForPath(id);
+    const current = await requestRaw<unknown>(`/admin/notifications/campaigns/${encodedId}`);
+    const entity = normalizeEntityResult<Record<string, unknown>>(current, ['item', 'campaign', 'notification']);
+    const version = typeof entity?.version === 'number' ? entity.version : 0;
+    const raw = await requestRaw<unknown>(`/admin/notifications/campaigns/${encodedId}/send`, {
+      method: 'POST',
+      body: JSON.stringify({ version, reason: 'Retried by admin console' }),
+    });
+    return {
+      item: normalizePushCampaignItem(normalizeEntityResult<unknown>(raw, ['item', 'campaign', 'notification'])),
+    };
+  },
+  duplicateCampaign: async (id: string) => {
+    const raw = await requestRaw<unknown>(`/admin/notifications/campaigns/${normalizeIdForPath(id)}/duplicate`, {
+      method: 'POST',
+    });
+    return {
+      item: normalizePushCampaignItem(normalizeEntityResult<unknown>(raw, ['item', 'campaign', 'notification'])),
+    };
+  },
+  deleteCampaign: async (id: string) => {
+    const encodedId = normalizeIdForPath(id);
+    const current = await requestRaw<unknown>(`/admin/notifications/campaigns/${encodedId}`);
+    const entity = normalizeEntityResult<Record<string, unknown>>(current, ['item', 'campaign', 'notification']);
+    const version = typeof entity?.version === 'number' ? entity.version : 0;
+    await requestRaw<unknown>(`/admin/notifications/campaigns/${encodedId}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({ version, reason: 'Deleted by admin console' }),
+    });
+    return { ok: true };
+  },
+  checkGateway: async () => {
+    const raw = await requestRaw<unknown>('/admin/notifications/audience-options');
+    unwrapSpringPayload<Record<string, unknown>>(raw);
+    return {
+      fcmMs: 0,
+      apnsMs: 0,
+      checkedAt: new Date().toISOString(),
+    };
+  },
+
+  // Admin Bell Notifications
+  listAdminNotifications: async () => {
+    const raw = await requestRaw<unknown>('/notifications?limit=20');
+    return { items: normalizeListResult<unknown>(raw).map(normalizeNotificationItem) };
+  },
+  markAllAdminNotificationsRead: async () => {
+    await requestRaw<unknown>('/notifications/read-all', { method: 'PUT' });
+    const raw = await requestRaw<unknown>('/notifications?limit=20');
+    return { items: normalizeListResult<unknown>(raw).map(normalizeNotificationItem) };
+  },
+  markAdminNotificationRead: async (id: string) => {
+    await requestRaw<unknown>(`/notifications/${normalizeIdForPath(id)}/read`, {
+      method: 'PUT',
+    });
+    return { item: normalizeNotificationItem({ id, read: true }) };
+  },
+};

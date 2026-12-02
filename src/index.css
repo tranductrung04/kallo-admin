@@ -1,0 +1,137 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-primary: #6232c6;
+  --color-primary-container: #7b4fe0;
+  --color-primary-fixed: #e9ddff;
+  --color-primary-fixed-dim: #d0bcff;
+  --color-on-primary: #ffffff;
+  --color-on-primary-container: #f5ecff;
+  --color-on-primary-fixed: #23005c;
+  --color-on-primary-fixed-variant: #541eb8;
+  --color-inverse-primary: #d0bcff;
+
+  --color-secondary: #605b71;
+  --color-secondary-container: #e4dcf6;
+  --color-secondary-fixed: #e7dff8;
+  --color-secondary-fixed-dim: #cac3dc;
+  --color-on-secondary: #ffffff;
+  --color-on-secondary-container: #656075;
+  --color-on-secondary-fixed: #1d192b;
+  --color-on-secondary-fixed-variant: #494458;
+
+  --color-tertiary: #824500;
+  --color-tertiary-container: #a65900;
+  --color-tertiary-fixed: #ffdcc3;
+  --color-tertiary-fixed-dim: #ffb77d;
+  --color-on-tertiary: #ffffff;
+  --color-on-tertiary-container: #ffede1;
+  --color-on-tertiary-fixed: #2f1500;
+  --color-on-tertiary-fixed-variant: #6e3900;
+
+  --color-surface: #fcf8ff;
+  --color-surface-bright: #fcf8ff;
+  --color-surface-dim: #dcd8e5;
+  --color-surface-variant: #e5e0ee;
+  --color-surface-tint: #6c3ed0;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #f6f1ff;
+  --color-surface-container: #f0ecf9;
+  --color-surface-container-high: #ebe6f4;
+  --color-surface-container-highest: #e5e0ee;
+
+  --color-background: #fcf8ff;
+  --color-on-background: #1c1a24;
+  --color-on-surface: #1c1a24;
+  --color-on-surface-variant: #494454;
+  --color-inverse-surface: #312f39;
+  --color-inverse-on-surface: #f3effc;
+
+  --color-outline: #7a7485;
+  --color-outline-variant: #cbc3d6;
+
+  --color-error: #ba1a1a;
+  --color-error-container: #ffdad6;
+  --color-on-error: #ffffff;
+  --color-on-error-container: #93000a;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --color-primary: #7242db;
+  --color-primary-container: #5b2fc2;
+  --color-primary-fixed: #2b2147;
+  --color-primary-fixed-dim: #c4b5fd;
+  --color-on-primary: #ffffff;
+  --color-on-primary-container: #f3ecff;
+  --color-on-primary-fixed: #ede4ff;
+  --color-on-primary-fixed-variant: #d0bcff;
+  --color-inverse-primary: #6232c6;
+
+  --color-secondary: #b6afd0;
+  --color-secondary-container: #2a253d;
+  --color-secondary-fixed: #2b2640;
+  --color-secondary-fixed-dim: #3d3659;
+  --color-on-secondary: #1b1728;
+  --color-on-secondary-container: #d8d1ec;
+  --color-on-secondary-fixed: #ede7fa;
+  --color-on-secondary-fixed-variant: #cbc3dc;
+
+  --color-tertiary: #fbbf24;
+  --color-tertiary-container: #d97706;
+  --color-tertiary-fixed: #3b2714;
+  --color-tertiary-fixed-dim: #543312;
+  --color-on-tertiary: #1f1305;
+  --color-on-tertiary-container: #ffead4;
+  --color-on-tertiary-fixed: #ffead4;
+  --color-on-tertiary-fixed-variant: #ffd29d;
+
+  --color-surface: #0e0d16;
+  --color-surface-bright: #191726;
+  --color-surface-dim: #09080f;
+  --color-surface-variant: #252236;
+  --color-surface-tint: #a78bfa;
+  --color-surface-container-lowest: #161522;
+  --color-surface-container-low: #1d1b2c;
+  --color-surface-container: #242136;
+  --color-surface-container-high: #2d2a44;
+  --color-surface-container-highest: #363250;
+
+  --color-background: #0e0d16;
+  --color-on-background: #f1effa;
+  --color-on-surface: #f1effa;
+  --color-on-surface-variant: #b8b2cd;
+  --color-inverse-surface: #f1effa;
+  --color-inverse-on-surface: #1c1a24;
+
+  --color-outline: #8d86a4;
+  --color-outline-variant: #46405e;
+
+  --color-error: #dc2626;
+  --color-error-container: #471c22;
+  --color-on-error: #ffffff;
+  --color-on-error-container: #fecaca;
+}
+
+@layer base {
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    overscroll-behavior: none;
+  }
+
+  .dark input::placeholder,
+  .dark textarea::placeholder {
+    color: var(--color-outline);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

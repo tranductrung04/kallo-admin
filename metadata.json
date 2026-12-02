@@ -1,0 +1,6 @@
+{
+  "name": "Kallo Admin",
+  "description": "Hệ thống quản trị điều hành dinh dưỡng, thực phẩm, người dùng và gamification Kallo.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
