@@ -10,7 +10,6 @@ export type RouteId =
   | 'activities'
   | 'conditions'
   | 'badges'
-  | 'challenges'
   | 'notifications'
   | 'notification-create'
   | 'login';
@@ -202,25 +201,29 @@ export interface BadgeItem {
   version?: number;
 }
 
-export type ChallengeStatus = 'ongoing' | 'upcoming' | 'ended';
-export type ChallengeMetric = 'CALO_DEFICIT' | 'WORKOUT_MINUTES' | 'WATER_LITERS' | 'MEAL_STREAK' | 'STEPS_COUNT';
+export interface GamificationBadgeSummary {
+  total: number;
+  active: number;
+  awardedTotal: number;
+  awardedInPeriod: number;
+}
 
-export interface ChallengeItem {
+export interface TopBadgeStat {
   id: string;
-  code: string;
   name: string;
-  description: string;
-  metric: ChallengeMetric;
-  metricLabel: string;
-  targetValue: number;
-  unit: string;
-  startDate: string;
-  endDate: string;
-  rewardPoints: number;
-  participants: number;
-  completionRate: number;
-  status: ChallengeStatus;
-  active: boolean;
+  earnedCount: number;
+}
+
+export interface DailyBadgeAwardStat {
+  date: string;
+  count: number;
+}
+
+export interface GamificationOverview {
+  asOf?: string;
+  badges: GamificationBadgeSummary;
+  topBadges: TopBadgeStat[];
+  badgeAwardsByDay: DailyBadgeAwardStat[];
 }
 
 export type ActivityCategory = 'Đi bộ' | 'Chạy' | 'Đạp xe' | 'Bơi' | 'Gym' | 'Thân và tâm' | 'Thể thao';

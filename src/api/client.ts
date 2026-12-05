@@ -1,7 +1,6 @@
 import {
   ActivityTypeItem,
   BadgeItem,
-  ChallengeItem,
   ChronicConditionItem,
   FoodItem,
   FoodSubmission,
@@ -20,11 +19,11 @@ import {
   normalizeAuthResult,
   normalizeAuthUser,
   normalizeBadgeItem,
-  normalizeChallengeItem,
   normalizeChronicConditionItem,
   normalizeEntityResult,
   normalizeFoodItem,
   normalizeFoodSubmission,
+  normalizeGamificationOverview,
   normalizeIngredientItem,
   normalizeKalloUser,
   normalizeListResult,
@@ -61,7 +60,6 @@ export interface DashboardPayload {
   lineValues: number[];
   barLabels: string[];
   barValues: number[];
-  featuredChallenge?: ChallengeItem;
   pendingReviewCount: number;
   recentUsers: KalloUser[];
 }
@@ -248,17 +246,16 @@ export const kalloApi = {
   // Dashboard (composed from real kallo-backend admin endpoints)
   getDashboard: async (timeframe: '7d' | '30d' | '90d' = '7d'): Promise<DashboardPayload> => {
     const days = timeframe === '90d' ? 90 : timeframe === '30d' ? 30 : 7;
-    const [overviewRes, usersRes, pendingSubsRes, challengesRes] = await Promise.allSettled([
+    const [overviewRes, usersRes, pendingSubsRes] = await Promise.allSettled([
       requestRaw<unknown>(`/admin/gamification/overview?days=${days}`),
       requestRaw<unknown>('/admin/users?page=0&size=5&sort=createdAt,desc'),
       requestRaw<unknown>('/admin/food-submissions?status=PENDING&page=0&size=1'),
-      requestRaw<unknown>('/admin/challenges?active=true&page=0&size=1'),
     ]);
 
     const overview =
       overviewRes.status === 'fulfilled'
-        ? unwrapSpringPayload<Record<string, unknown>>(overviewRes.value) ?? {}
-        : {};
+        ? normalizeGamificationOverview(overviewRes.value)
+        : normalizeGamificationOverview({});
     const usersPaged =
       usersRes.status === 'fulfilled'
         ? normalizePagedResult<KalloUser>(usersRes.value, 1, 5)
@@ -267,31 +264,16 @@ export const kalloApi = {
       pendingSubsRes.status === 'fulfilled'
         ? normalizePagedResult<FoodSubmission>(pendingSubsRes.value, 1, 1)
         : { items: [], total: 0, page: 1, pageSize: 1, totalPages: 1, raw: {} };
-    const activeChallenges =
-      challengesRes.status === 'fulfilled'
-        ? normalizeListResult<unknown>(challengesRes.value).map(normalizeChallengeItem)
-        : [];
-
-    const participation = (overview.participation ?? {}) as Record<string, unknown>;
-    const badges = (overview.badges ?? {}) as Record<string, unknown>;
-    const badgeAwardsByDay = Array.isArray(overview.badgeAwardsByDay)
-      ? (overview.badgeAwardsByDay as Array<Record<string, unknown>>)
-      : [];
-    const topChallenges = Array.isArray(overview.topChallenges)
-      ? (overview.topChallenges as Array<Record<string, unknown>>)
-      : [];
 
     const totalUsersCount = usersPaged.total;
     const pendingReviewCount = pendingPaged.total;
-    const participantUsers = Number(participation.participantUsers ?? 0) || 0;
-    const awardedInPeriod = Number(badges.awardedInPeriod ?? 0) || 0;
 
     return {
       timeframe,
       kpis: {
         totalUsers: totalUsersCount.toLocaleString(),
-        activeToday: participantUsers.toLocaleString(),
-        mealLogs: awardedInPeriod.toLocaleString(),
+        activeToday: '0',
+        mealLogs: overview.badges.awardedInPeriod.toLocaleString(),
         newPending: pendingReviewCount,
         growthUsers: '+0%',
         growthActive: '+0%',
@@ -299,11 +281,10 @@ export const kalloApi = {
         totalUsersCount,
         pendingReviewCount,
       },
-      lineLabels: badgeAwardsByDay.map((d) => String(d.date ?? d.day ?? '')),
-      lineValues: badgeAwardsByDay.map((d) => Number(d.count ?? d.value ?? 0) || 0),
-      barLabels: topChallenges.map((c) => String(c.title ?? c.name ?? '')),
-      barValues: topChallenges.map((c) => Number(c.participants ?? c.count ?? 0) || 0),
-      featuredChallenge: activeChallenges[0],
+      lineLabels: overview.badgeAwardsByDay.map((d) => d.date),
+      lineValues: overview.badgeAwardsByDay.map((d) => d.count),
+      barLabels: [],
+      barValues: [],
       pendingReviewCount,
       recentUsers: usersPaged.items.map(normalizeKalloUser),
     };
@@ -656,35 +637,6 @@ export const kalloApi = {
       body: JSON.stringify({ version, reason: 'Updated by admin console' }),
     });
     return { item: normalizeBadgeItem(normalizeEntityResult<unknown>(raw, ['item', 'badge'])) };
-  },
-
-  // Challenges
-  listChallenges: async () => {
-    const raw = await requestRaw<unknown>('/admin/challenges?page=0&size=100');
-    return { items: normalizeListResult<unknown>(raw).map(normalizeChallengeItem) };
-  },
-  createChallenge: async (item: Partial<ChallengeItem>) => {
-    const raw = await requestRaw<unknown>('/admin/challenges', { method: 'POST', body: JSON.stringify(item) });
-    return { item: normalizeChallengeItem(normalizeEntityResult<unknown>(raw, ['item', 'challenge'])) };
-  },
-  updateChallenge: async (id: string, item: Partial<ChallengeItem>) => {
-    const raw = await requestRaw<unknown>(`/admin/challenges/${normalizeIdForPath(id)}`, {
-      method: 'PUT',
-      body: JSON.stringify(item),
-    });
-    return { item: normalizeChallengeItem(normalizeEntityResult<unknown>(raw, ['item', 'challenge'])) };
-  },
-  toggleChallenge: async (id: string) => {
-    const encodedId = normalizeIdForPath(id);
-    const current = await requestRaw<unknown>(`/admin/challenges/${encodedId}`);
-    const entity = normalizeEntityResult<Record<string, unknown>>(current, ['item', 'challenge']);
-    const action = entity?.active === false ? 'activate' : 'deactivate';
-    const version = typeof entity?.version === 'number' ? entity.version : 0;
-    const raw = await requestRaw<unknown>(`/admin/challenges/${encodedId}/${action}`, {
-      method: 'POST',
-      body: JSON.stringify({ version, reason: 'Updated by admin console' }),
-    });
-    return { item: normalizeChallengeItem(normalizeEntityResult<unknown>(raw, ['item', 'challenge'])) };
   },
 
   // Push Notifications

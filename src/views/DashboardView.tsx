@@ -6,16 +6,14 @@ import {
   Calendar,
   ClipboardCheck,
   Download,
-  Globe,
   Mail,
   Search,
-  Trophy,
   Users,
   Utensils,
   Zap,
 } from 'lucide-react';
 import { useI18n } from '../contexts/LanguageContext';
-import { ChallengeItem, FoodItem, KalloUser, RouteId } from '../types/kallo';
+import { FoodItem, KalloUser, RouteId } from '../types/kallo';
 import { SafeImage } from '../components/SafeImage';
 import { TablePagination } from '../components/TablePagination';
 import { formatShortId } from '../utils/formatId';
@@ -28,7 +26,6 @@ interface DashboardViewProps {
   foodsTotal?: number;
   adminName?: string;
   pendingReviewCount: number;
-  featuredChallenge?: ChallengeItem;
   serverData?: DashboardPayload | null;
   onTimeframeChange?: (tf: Timeframe) => void;
   onNavigate: (route: RouteId) => void;
@@ -102,7 +99,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   foodsTotal,
   adminName,
   pendingReviewCount,
-  featuredChallenge,
   serverData,
   onTimeframeChange,
   onNavigate,
@@ -581,7 +577,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* Row 2: Donut Chart + Featured Challenge */}
+      {/* Row 2: Donut Chart */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Donut Chart */}
         <div className="lg:col-span-5 rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-5 sm:p-6">
@@ -684,59 +680,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        {/* Featured Challenge Card */}
-        {featuredChallenge && (
-          <div className="lg:col-span-7 rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-5 sm:p-6 flex flex-col justify-between relative overflow-hidden shadow-[0_2px_10px_rgba(28,26,36,0.03)] dark:shadow-none">
-            <div className="relative z-10 flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-fixed text-primary dark:text-primary-fixed-dim text-[11px] font-bold uppercase tracking-wider">
-                  <Trophy className="w-3.5 h-3.5" />
-                  {t('dash.featuredChallenge')}
-                </span>
-                <h2 className="text-xl sm:text-2xl font-extrabold text-on-surface mt-2.5">{featuredChallenge.name}</h2>
-                <p className="text-xs sm:text-[13px] text-on-surface-variant mt-1 max-w-xl">{featuredChallenge.description}</p>
-              </div>
-              <span className="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-800 dark:bg-amber-500/15 dark:border-amber-500/30 dark:text-amber-300 text-xs font-extrabold tabular-nums">
-                +{featuredChallenge.rewardPoints ?? 0} K-Points
-              </span>
-            </div>
-
-            <div className="relative z-10 mt-6 space-y-4">
-              <div>
-                <div className="flex items-center justify-between text-xs font-bold mb-1.5">
-                  <span className="text-on-surface-variant">{t('dash.completionRate')}</span>
-                  <span className="text-primary dark:text-primary-fixed-dim tabular-nums">{featuredChallenge.completionRate ?? 0}%</span>
-                </div>
-                <div className="w-full h-2.5 rounded-full bg-primary-fixed overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-primary dark:bg-primary-fixed-dim transition-all"
-                    style={{ width: `${featuredChallenge.completionRate ?? 0}%` }}
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-4 pt-1">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-primary-fixed text-primary dark:text-primary-fixed-dim flex items-center justify-center shrink-0">
-                    <Users className="w-4 h-4" />
-                  </div>
-                  <span className="text-xs font-bold text-on-surface-variant tabular-nums">
-                    {t('dash.participantsCount', { count: (featuredChallenge.participants ?? 0).toLocaleString(numberLocale) })}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => onNavigate('challenges')}
-                  className="px-4 h-9 rounded-xl bg-gradient-to-r from-primary to-primary-container text-white text-xs font-bold shadow-sm shadow-primary/20 hover:opacity-95 transition-opacity inline-flex items-center gap-1.5"
-                >
-                  {t('dash.manageChallenges')}
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Recent Registered Users Table */}

@@ -12,7 +12,6 @@ export const ROUTE_PATHS: Record<RouteId, string> = {
   activities: '/activities',
   conditions: '/conditions',
   badges: '/badges',
-  challenges: '/challenges',
   notifications: '/notifications',
   'notification-create': '/notifications/create',
   login: '/login',
@@ -55,7 +54,6 @@ export function resolveRouteIdFromPathname(pathname: string): RouteId {
   if (clean === '/activities' || clean === '/activity-types') return 'activities';
   if (clean === '/conditions' || clean === '/chronic-conditions') return 'conditions';
   if (clean === '/badges') return 'badges';
-  if (clean === '/challenges') return 'challenges';
   if (clean === '/notifications') return 'notifications';
   if (clean === '/notifications/create' || clean === '/notifications/new') return 'notification-create';
 

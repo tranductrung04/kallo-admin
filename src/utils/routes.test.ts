@@ -24,7 +24,6 @@ test('ROUTE_PATHS maps every RouteId to a valid leading-slash path', () => {
     'activities',
     'conditions',
     'badges',
-    'challenges',
     'notifications',
     'notification-create',
     'login',
@@ -69,7 +68,7 @@ test('resolveRouteIdFromPathname resolves static, dynamic, trailing-slash, and u
   assert.equal(resolveRouteIdFromPathname('/conditions'), 'conditions');
   assert.equal(resolveRouteIdFromPathname('/chronic-conditions'), 'conditions');
   assert.equal(resolveRouteIdFromPathname('/badges'), 'badges');
-  assert.equal(resolveRouteIdFromPathname('/challenges'), 'challenges');
+  assert.equal(resolveRouteIdFromPathname('/challenges'), 'dashboard');
   assert.equal(resolveRouteIdFromPathname('/notifications'), 'notifications');
   assert.equal(resolveRouteIdFromPathname('/notifications/create'), 'notification-create');
   assert.equal(resolveRouteIdFromPathname('/notifications/new'), 'notification-create');

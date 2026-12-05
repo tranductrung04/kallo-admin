@@ -3,13 +3,11 @@ import {
   ActivityTypeItem,
   BadgeItem,
   BadgeRuleType,
-  ChallengeItem,
-  ChallengeMetric,
-  ChallengeStatus,
   ChronicConditionItem,
   FoodItem,
   FoodSource,
   FoodSubmission,
+  GamificationOverview,
   GpsTrackingMode,
   IngredientItem,
   KalloUser,
@@ -502,32 +500,39 @@ export function normalizeBadgeItem(raw: unknown): BadgeItem {
   };
 }
 
-export function normalizeChallengeItem(raw: unknown): ChallengeItem {
-  const c = isRecord(raw) ? raw : {};
-  const participants = Number(c.participants ?? c.participantCount ?? 0) || 0;
-  const completed = Number(c.completedCount ?? 0) || 0;
-  const computedRate = participants > 0 ? Math.round((completed / participants) * 100) : 0;
-  const rawStatus = String(c.status ?? c.state ?? 'ONGOING').toLowerCase();
-  const status: ChallengeStatus =
-    rawStatus === 'upcoming' ? 'upcoming' : rawStatus === 'ended' ? 'ended' : 'ongoing';
-  const metric = String(c.metric ?? 'STEPS_COUNT') as ChallengeMetric;
+function toNonNegativeInt(value: unknown): number {
+  const num = Number(value);
+  return Number.isFinite(num) && num >= 0 ? Math.trunc(num) : 0;
+}
+
+export function normalizeGamificationOverview(raw: unknown): GamificationOverview {
+  const payload = unwrapSpringPayload<unknown>(raw);
+  const obj = isRecord(payload) ? payload : {};
+  const rawBadges = isRecord(obj.badges) ? obj.badges : {};
+  const rawTopBadges = Array.isArray(obj.topBadges) ? obj.topBadges : [];
+  const rawAwardsByDay = Array.isArray(obj.badgeAwardsByDay) ? obj.badgeAwardsByDay : [];
 
   return {
-    id: String(c.id ?? ''),
-    code: String(c.code ?? c.id ?? ''),
-    name: String(c.name ?? c.title ?? ''),
-    description: String(c.description ?? ''),
-    metric,
-    metricLabel: String(c.metricLabel ?? metric),
-    targetValue: Number(c.targetValue ?? c.target ?? 0) || 0,
-    unit: String(c.unit ?? ''),
-    startDate: String(c.startDate ?? ''),
-    endDate: String(c.endDate ?? ''),
-    rewardPoints: Number(c.rewardPoints ?? c.pointsReward ?? 0) || 0,
-    participants,
-    completionRate: typeof c.completionRate === 'number' ? c.completionRate : computedRate,
-    status,
-    active: Boolean(c.active ?? true),
+    asOf: typeof obj.asOf === 'string' ? obj.asOf : undefined,
+    badges: {
+      total: toNonNegativeInt(rawBadges.total),
+      active: toNonNegativeInt(rawBadges.active),
+      awardedTotal: toNonNegativeInt(rawBadges.awardedTotal),
+      awardedInPeriod: toNonNegativeInt(rawBadges.awardedInPeriod),
+    },
+    topBadges: rawTopBadges
+      .filter(isRecord)
+      .map((item) => ({
+        id: String(item.id ?? ''),
+        name: String(item.name ?? ''),
+        earnedCount: toNonNegativeInt(item.earnedCount),
+      })),
+    badgeAwardsByDay: rawAwardsByDay
+      .filter(isRecord)
+      .map((item) => ({
+        date: String(item.date ?? item.day ?? ''),
+        count: toNonNegativeInt(item.count ?? item.value),
+      })),
   };
 }
 

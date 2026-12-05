@@ -153,7 +153,6 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       title: t('nav.gamificationGroup'),
       items: [
         { id: 'badges', label: t('nav.badges'), icon: 'military_tech' },
-        { id: 'challenges', label: t('nav.challenges'), icon: 'emoji_events' },
       ],
     },
   ];
@@ -198,8 +197,6 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         return [{ label: t('nav.healthGroup'), route: 'activities' }, { label: t('nav.conditions') }];
       case 'badges':
         return [{ label: t('nav.gamificationGroup'), route: 'dashboard' }, { label: t('nav.badges') }];
-      case 'challenges':
-        return [{ label: t('nav.gamificationGroup'), route: 'badges' }, { label: t('nav.challenges') }];
       case 'notifications':
         return [{ label: t('breadcrumb.system'), route: 'dashboard' }, { label: t('nav.notifications') }];
       case 'notification-create':

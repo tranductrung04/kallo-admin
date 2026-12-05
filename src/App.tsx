@@ -18,7 +18,6 @@ import { formatDisplayError } from './utils/errorMessage';
 import {
   ActivityTypeItem,
   BadgeItem,
-  ChallengeItem,
   ChronicConditionItem,
   FoodItem,
   FoodSubmission,
@@ -48,7 +47,6 @@ import {
 } from './utils/theme';
 import { ActivitiesView } from './views/ActivitiesView';
 import { BadgesView } from './views/BadgesView';
-import { ChallengesView } from './views/ChallengesView';
 import { ConditionsView } from './views/ConditionsView';
 import { DashboardView } from './views/DashboardView';
 import { FoodFormView } from './views/FoodFormView';
@@ -247,7 +245,6 @@ export default function App() {
   const [submissions, setSubmissions] = useState<FoodSubmission[]>([]);
   const [ingredients, setIngredients] = useState<IngredientItem[]>([]);
   const [badges, setBadges] = useState<BadgeItem[]>([]);
-  const [challenges, setChallenges] = useState<ChallengeItem[]>([]);
   const [activities, setActivities] = useState<ActivityTypeItem[]>([]);
   const [conditions, setConditions] = useState<ChronicConditionItem[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -335,7 +332,6 @@ export default function App() {
       kalloApi.listActivities(),
       kalloApi.listConditions(),
       kalloApi.listBadges(),
-      kalloApi.listChallenges(),
       kalloApi.listCampaigns(),
       kalloApi.listAdminNotifications(),
     ]);
@@ -349,7 +345,6 @@ export default function App() {
       actRes,
       condRes,
       badgeRes,
-      chlRes,
       pushRes,
       adminNotifRes,
     ] = results;
@@ -379,7 +374,6 @@ export default function App() {
     if (actRes.status === 'fulfilled') setActivities(actRes.value.items);
     if (condRes.status === 'fulfilled') setConditions(condRes.value.items);
     if (badgeRes.status === 'fulfilled') setBadges(badgeRes.value.items);
-    if (chlRes.status === 'fulfilled') setChallenges(chlRes.value.items);
     if (pushRes.status === 'fulfilled') setPushCampaigns(pushRes.value.items);
     if (adminNotifRes.status === 'fulfilled') setNotifications(adminNotifRes.value.items);
 
@@ -734,7 +728,6 @@ export default function App() {
       foodsTotal={foodsTotal}
       adminName={authUser?.name}
       pendingReviewCount={pendingReviewCount}
-      featuredChallenge={dashboardData?.featuredChallenge ?? challenges[0]}
       serverData={dashboardData}
       onTimeframeChange={handleDashboardTimeframeChange}
       onNavigate={handleNavigate}
@@ -1058,42 +1051,6 @@ export default function App() {
                     const res = await kalloApi.toggleBadge(id);
                     setBadges((prev) => prev.map((b) => (b.id === res.item.id ? res.item : b)));
                     notify('info', t('toast.badgeToggled'));
-                  } catch (err) {
-                    showApiError(err);
-                  }
-                }}
-              />
-            }
-          />
-
-          <Route
-            path="/challenges"
-            element={
-              <ChallengesView
-                challenges={challenges}
-                onSaveChallenge={async (challenge, isNew) => {
-                  try {
-                    const res = isNew
-                      ? await kalloApi.createChallenge(challenge)
-                      : await kalloApi.updateChallenge(challenge.id, challenge);
-                    setChallenges((prev) =>
-                      isNew ? [res.item, ...prev] : prev.map((c) => (c.id === res.item.id ? res.item : c))
-                    );
-                    notify(
-                      'success',
-                      isNew
-                        ? t('toast.challengeAdded', { name: res.item.name })
-                        : t('toast.challengeUpdated', { name: res.item.name })
-                    );
-                  } catch (err) {
-                    showApiError(err);
-                  }
-                }}
-                onToggleActive={async (id) => {
-                  try {
-                    const res = await kalloApi.toggleChallenge(id);
-                    setChallenges((prev) => prev.map((c) => (c.id === res.item.id ? res.item : c)));
-                    notify('info', t('toast.challengeToggled'));
                   } catch (err) {
                     showApiError(err);
                   }

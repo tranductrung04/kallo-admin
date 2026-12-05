@@ -350,7 +350,6 @@ export const NotificationCreateView: React.FC<NotificationCreateViewProps> = ({
                 <option value="app://nutrition/diary">{t('notifCreate.dlDiary')}</option>
                 <option value="app://ai-camera">{t('notifCreate.dlCamera')}</option>
                 <option value="app://water-log">{t('notifCreate.dlWater')}</option>
-                <option value="app://challenges/fasting">{t('notifCreate.dlFasting')}</option>
                 <option value="app://membership/vip">{t('notifCreate.dlVip')}</option>
                 <option value="custom">{t('notifCreate.dlCustom')}</option>
               </select>

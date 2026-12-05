@@ -6,6 +6,7 @@ import {
   normalizeAuthResult,
   normalizeBadgeItem,
   normalizeEntityResult,
+  normalizeGamificationOverview,
   normalizeListResult,
   normalizePagedResult,
   unwrapSpringPayload,
@@ -154,4 +155,53 @@ test('normalizeBadgeItem parses AdminBadgeResponse without code or iconKey', () 
   assert.equal('iconBg' in badge, false);
   assert.equal('iconColor' in badge, false);
   assert.equal('code' in badge, false);
+});
+
+test('normalizeGamificationOverview parses AdminGameOverviewResponse and handles empty payloads', () => {
+  const parsed = normalizeGamificationOverview({
+    success: true,
+    data: {
+      asOf: '2026-12-05T14:00:00Z',
+      badges: {
+        total: 13,
+        active: 11,
+        awardedTotal: 240,
+        awardedInPeriod: 32,
+      },
+      topBadges: [
+        { id: 'b-1', name: 'Khởi đầu mới', earnedCount: 85 },
+        { id: 'b-2', name: 'Chuỗi 7 ngày', earnedCount: 42 },
+      ],
+      badgeAwardsByDay: [
+        { date: '2026-12-04', count: 5 },
+        { date: '2026-12-05', count: 8 },
+      ],
+    },
+  });
+
+  assert.deepEqual(parsed, {
+    asOf: '2026-12-05T14:00:00Z',
+    badges: {
+      total: 13,
+      active: 11,
+      awardedTotal: 240,
+      awardedInPeriod: 32,
+    },
+    topBadges: [
+      { id: 'b-1', name: 'Khởi đầu mới', earnedCount: 85 },
+      { id: 'b-2', name: 'Chuỗi 7 ngày', earnedCount: 42 },
+    ],
+    badgeAwardsByDay: [
+      { date: '2026-12-04', count: 5 },
+      { date: '2026-12-05', count: 8 },
+    ],
+  });
+
+  const empty = normalizeGamificationOverview({});
+  assert.deepEqual(empty, {
+    asOf: undefined,
+    badges: { total: 0, active: 0, awardedTotal: 0, awardedInPeriod: 0 },
+    topBadges: [],
+    badgeAwardsByDay: [],
+  });
 });

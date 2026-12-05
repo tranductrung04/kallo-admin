@@ -98,14 +98,19 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    const trimmedName = name.trim();
+    const trimmedDesc = description.trim();
+    if (trimmedName.length < 2 || trimmedName.length > 100) return;
+    if (!trimmedDesc || trimmedDesc.length > 500) return;
     const parsedThreshold = isFirstLog ? 1 : Number(threshold);
     if (!Number.isInteger(parsedThreshold) || parsedThreshold < 1 || parsedThreshold > 10000) return;
+    if (!Number.isInteger(kPoints) || kPoints < 0 || kPoints > 10000) return;
+    if (!Number.isInteger(displayOrder) || displayOrder < 0 || displayOrder > 9999) return;
 
     const badge: BadgeItem = {
       id: editingId ?? `BDG-${String(badges.length + 1).padStart(2, '0')}`,
-      name: name.trim().slice(0, 100),
-      description: description.trim().slice(0, 500),
+      name: trimmedName,
+      description: trimmedDesc,
       ruleType,
       ruleLabel: BADGE_RULE_LABELS[ruleType],
       threshold: parsedThreshold,
@@ -322,6 +327,7 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
                 <input
                   type="text"
                   required
+                  minLength={2}
                   maxLength={100}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -332,11 +338,14 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
 
               <div>
                 <div className="flex justify-between text-xs font-bold mb-1">
-                  <label className="text-on-surface">{t('badges.descLabel')}</label>
+                  <label className="text-on-surface">
+                    {t('badges.descLabel')} <span className="text-error dark:text-red-400">*</span>
+                  </label>
                   <span className="text-outline tabular-nums">{description.length}/500</span>
                 </div>
                 <textarea
                   rows={3}
+                  required
                   maxLength={500}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
@@ -409,10 +418,12 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
                   <label className="block text-xs font-bold text-on-surface mb-1">{t('badges.pointsLabel')}</label>
                   <input
                     type="number"
+                    required
                     min={0}
-                    step={50}
+                    max={10000}
+                    step={1}
                     value={kPoints}
-                    onChange={(e) => setKPoints(Number(e.target.value) || 0)}
+                    onChange={(e) => setKPoints(e.target.value === '' ? 0 : Math.trunc(Number(e.target.value)))}
                     className="w-full h-10 px-3 rounded-xl border border-outline-variant text-sm font-bold"
                   />
                 </div>
@@ -420,9 +431,12 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
                   <label className="block text-xs font-bold text-on-surface mb-1">{t('common.displayOrder')}</label>
                   <input
                     type="number"
-                    min={1}
+                    required
+                    min={0}
+                    max={9999}
+                    step={1}
                     value={displayOrder}
-                    onChange={(e) => setDisplayOrder(Number(e.target.value) || 1)}
+                    onChange={(e) => setDisplayOrder(e.target.value === '' ? 0 : Math.trunc(Number(e.target.value)))}
                     className="w-full h-10 px-3 rounded-xl border border-outline-variant text-sm font-bold"
                   />
                 </div>
