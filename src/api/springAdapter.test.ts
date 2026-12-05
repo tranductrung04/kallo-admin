@@ -4,11 +4,16 @@ import {
   buildApiUrl,
   extractSpringErrorMessage,
   normalizeAuthResult,
+  normalizeBadgeItem,
   normalizeEntityResult,
   normalizeListResult,
   normalizePagedResult,
   unwrapSpringPayload,
 } from './springAdapter';
+import {
+  BADGE_ICON_BY_RULE_TYPE,
+  getBadgeIconPresetByRuleType,
+} from '../constants/badgeIcons';
 
 test('buildApiUrl joins base URLs and endpoint paths without duplicate slashes', () => {
   assert.equal(buildApiUrl('/api', '/auth/login'), '/api/auth/login');
@@ -104,4 +109,49 @@ test('normalizeListResult and normalizeEntityResult support direct DTOs and wrap
     id: 'FD-2',
     name: 'Cơm tấm',
   });
+});
+
+test('getBadgeIconPresetByRuleType maps all 11 rule types 1-to-1 and falls back to trophy', () => {
+  const entries = Object.entries(BADGE_ICON_BY_RULE_TYPE);
+  assert.equal(entries.length, 11);
+  for (const [ruleType, expectedKey] of entries) {
+    assert.equal(getBadgeIconPresetByRuleType(ruleType).key, expectedKey);
+  }
+  assert.equal(getBadgeIconPresetByRuleType('UNKNOWN_RULE').key, 'trophy');
+  assert.equal(getBadgeIconPresetByRuleType(null).key, 'trophy');
+});
+
+test('normalizeBadgeItem parses AdminBadgeResponse without code or iconKey', () => {
+  const badge = normalizeBadgeItem({
+    id: 'bdg-1',
+    name: 'Uống đủ nước 7 ngày',
+    description: 'Hoàn thành mục tiêu nước 7 ngày',
+    ruleType: 'WATER_GOAL_DAYS',
+    threshold: 7,
+    points: 50,
+    sortOrder: 3,
+    earnedCount: 12,
+    active: true,
+    locked: true,
+    version: 2,
+  });
+
+  assert.deepEqual(badge, {
+    id: 'bdg-1',
+    name: 'Uống đủ nước 7 ngày',
+    description: 'Hoàn thành mục tiêu nước 7 ngày',
+    ruleType: 'WATER_GOAL_DAYS',
+    ruleLabel: 'Ngày đạt mục tiêu nước',
+    threshold: 7,
+    kPoints: 50,
+    displayOrder: 3,
+    earnedCount: 12,
+    active: true,
+    locked: true,
+    version: 2,
+  });
+  assert.equal('iconKey' in badge, false);
+  assert.equal('iconBg' in badge, false);
+  assert.equal('iconColor' in badge, false);
+  assert.equal('code' in badge, false);
 });

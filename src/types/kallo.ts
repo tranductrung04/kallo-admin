@@ -175,28 +175,31 @@ export interface IngredientItem {
 }
 
 export type BadgeRuleType =
+  | 'FIRST_LOG'
   | 'STREAK_DAYS'
-  | 'TOTAL_LOGS'
-  | 'WATER_GOAL'
-  | 'WORKOUT_MIN'
-  | 'CHALLENGE_WIN'
-  | 'TARGET_WEIGHT';
+  | 'FRIENDS_COUNT'
+  | 'MEALS_LOGGED'
+  | 'WATER_GOAL_DAYS'
+  | 'CALORIE_GOAL_DAYS'
+  | 'WORKOUTS_LOGGED'
+  | 'ACTIVE_MINUTES_TOTAL'
+  | 'WEIGHT_LOGS_COUNT'
+  | 'TOTAL_POINTS'
+  | 'MEAL_PLANS_CREATED';
 
 export interface BadgeItem {
   id: string;
-  code: string;
   name: string;
   description: string;
-  iconKey: string;
-  iconBg: string;
-  iconColor: string;
   ruleType: BadgeRuleType;
   ruleLabel: string;
-  threshold: number | null;
+  threshold: number;
   kPoints: number;
   displayOrder: number;
   earnedCount: number;
   active: boolean;
+  locked?: boolean;
+  version?: number;
 }
 
 export type ChallengeStatus = 'ongoing' | 'upcoming' | 'ended';

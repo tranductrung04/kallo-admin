@@ -6,24 +6,13 @@ import { TablePagination } from '../components/TablePagination';
 import { RightSideDrawer } from '../components/RightSideDrawer';
 import { useI18n } from '../contexts/LanguageContext';
 import { translateDomainLabel } from '../utils/i18n';
-import { BADGE_ICON_PRESETS, resolveBadgeIconPreset } from '../constants/badgeIcons';
+import { BADGE_RULE_LABELS, getBadgeIconPresetByRuleType } from '../constants/badgeIcons';
 
 interface BadgesViewProps {
   badges: BadgeItem[];
   onSaveBadge: (badge: BadgeItem, isNew: boolean) => void;
   onToggleActive: (id: string) => void;
 }
-
-const RULE_LABELS: Record<BadgeRuleType, string> = {
-  STREAK_DAYS: 'Chuỗi ngày ghi chép',
-  TOTAL_LOGS: 'Tổng nhật ký bữa ăn',
-  WATER_GOAL: 'Đạt mục tiêu nước',
-  WORKOUT_MIN: 'Tổng phút tập luyện',
-  CHALLENGE_WIN: 'Thử thách cộng đồng',
-  TARGET_WEIGHT: 'Đạt cân nặng mục tiêu',
-};
-
-const ICON_PRESETS = BADGE_ICON_PRESETS;
 
 export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onToggleActive }) => {
   const { lang, numberLocale, t } = useI18n();
@@ -35,18 +24,18 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingLocked, setEditingLocked] = useState(false);
+  const [editingVersion, setEditingVersion] = useState<number | undefined>(undefined);
 
-  const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [iconKey, setIconKey] = useState<string>('flame');
   const [ruleType, setRuleType] = useState<BadgeRuleType>('STREAK_DAYS');
   const [threshold, setThreshold] = useState<string>('7');
-  const [kPoints, setKPoints] = useState<number>(250);
+  const [kPoints, setKPoints] = useState<number>(100);
   const [displayOrder, setDisplayOrder] = useState<number>(1);
   const [active, setActive] = useState(true);
 
-  const thresholdOptional = ruleType === 'CHALLENGE_WIN' || ruleType === 'TARGET_WEIGHT';
+  const isFirstLog = ruleType === 'FIRST_LOG';
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -59,7 +48,8 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
         if (
           q &&
           !b.name.toLowerCase().includes(q) &&
-          !b.code.toLowerCase().includes(q) &&
+          !b.description.toLowerCase().includes(q) &&
+          !b.ruleType.toLowerCase().includes(q) &&
           !translateDomainLabel(b.ruleLabel, lang).toLowerCase().includes(q)
         ) {
           return false;
@@ -80,13 +70,13 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
 
   const openCreate = () => {
     setEditingId(null);
-    setCode('');
+    setEditingLocked(false);
+    setEditingVersion(undefined);
     setName('');
     setDescription('');
-    setIconKey('trophy');
     setRuleType('STREAK_DAYS');
-    setThreshold('14');
-    setKPoints(300);
+    setThreshold('7');
+    setKPoints(100);
     setDisplayOrder(badges.length + 1);
     setActive(true);
     setDrawerOpen(true);
@@ -94,12 +84,12 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
 
   const openEdit = (b: BadgeItem) => {
     setEditingId(b.id);
-    setCode(b.code);
+    setEditingLocked(Boolean(b.locked));
+    setEditingVersion(b.version);
     setName(b.name);
     setDescription(b.description);
-    setIconKey(resolveBadgeIconPreset(b.iconKey, b.code).key);
     setRuleType(b.ruleType);
-    setThreshold(b.threshold !== null ? String(b.threshold) : '');
+    setThreshold(String(b.threshold));
     setKPoints(b.kPoints);
     setDisplayOrder(b.displayOrder);
     setActive(b.active);
@@ -108,31 +98,29 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!code.trim() || !name.trim()) return;
-    if (!thresholdOptional && (!threshold || Number(threshold) <= 0)) return;
+    if (!name.trim()) return;
+    const parsedThreshold = isFirstLog ? 1 : Number(threshold);
+    if (!Number.isInteger(parsedThreshold) || parsedThreshold < 1 || parsedThreshold > 10000) return;
 
-    const preset = ICON_PRESETS.find((p) => p.key === iconKey) ?? ICON_PRESETS[0];
     const badge: BadgeItem = {
       id: editingId ?? `BDG-${String(badges.length + 1).padStart(2, '0')}`,
-      code: code.trim().toUpperCase().slice(0, 50),
       name: name.trim().slice(0, 100),
       description: description.trim().slice(0, 500),
-      iconKey: preset.key,
-      iconBg: preset.bg,
-      iconColor: preset.color,
       ruleType,
-      ruleLabel: RULE_LABELS[ruleType],
-      threshold: thresholdOptional ? null : Number(threshold),
+      ruleLabel: BADGE_RULE_LABELS[ruleType],
+      threshold: parsedThreshold,
       kPoints,
       displayOrder,
       earnedCount: editingId ? badges.find((x) => x.id === editingId)?.earnedCount ?? 0 : 0,
       active,
+      locked: editingLocked,
+      version: editingVersion,
     };
     onSaveBadge(badge, !editingId);
     setDrawerOpen(false);
   };
 
-  const selectedPreset = ICON_PRESETS.find((p) => p.key === iconKey) ?? ICON_PRESETS[0];
+  const selectedPreset = getBadgeIconPresetByRuleType(ruleType);
 
   return (
     <div className="space-y-6">
@@ -209,7 +197,7 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
             className="h-10 px-3 rounded-xl border border-outline-variant/60 bg-surface-container-lowest text-xs font-bold"
           >
             <option value="ALL">{t('badges.allRules')}</option>
-            {Object.entries(RULE_LABELS).map(([k, v]) => (
+            {Object.entries(BADGE_RULE_LABELS).map(([k, v]) => (
               <option key={k} value={k}>
                 {translateDomainLabel(v, lang)}
               </option>
@@ -244,26 +232,26 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/25 text-[13px]">
-              {pagedBadges.map((b) => (
+              {pagedBadges.map((b) => {
+                const preset = getBadgeIconPresetByRuleType(b.ruleType);
+                return (
                 <tr key={b.id} className="hover:bg-surface-container-low/50">
                   <td className="py-3.5 px-5 font-mono text-xs font-bold text-outline">#{b.displayOrder}</td>
                   <td className="py-3.5 px-4">
                     <div className="flex items-center gap-3">
-                      <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${b.iconBg} ${b.iconColor}`}>
-                        <AppIcon name={b.iconKey} className="w-[22px] h-[22px]" />
+                      <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${preset.bg} ${preset.color}`}>
+                        <AppIcon name={preset.key} className="w-[22px] h-[22px]" />
                       </span>
                       <div>
                         <p className="font-bold text-on-surface">{b.name}</p>
-                        <p className="text-[11.5px] font-mono font-semibold text-primary dark:text-primary-fixed-dim">{b.code}</p>
+                        <p className="text-[11.5px] font-mono font-semibold text-primary dark:text-primary-fixed-dim">{b.ruleType}</p>
                       </div>
                     </div>
                   </td>
                   <td className="py-3.5 px-4">
                     <p className="font-semibold text-on-surface">{translateDomainLabel(b.ruleLabel, lang)}</p>
                     <p className="text-xs text-on-surface-variant tabular-nums">
-                      {b.threshold !== null
-                        ? t('badges.thresholdPrefix', { val: b.threshold.toLocaleString(numberLocale) })
-                        : t('badges.autoByEvent')}
+                      {t('badges.thresholdPrefix', { val: b.threshold.toLocaleString(numberLocale) })}
                     </p>
                   </td>
                   <td className="py-3.5 px-4 font-extrabold text-amber-700 dark:text-amber-300 tabular-nums">+{b.kPoints} K-Pts</td>
@@ -299,7 +287,8 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
                     </button>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -323,24 +312,6 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
       >
 
             <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
-              <div>
-                <div className="flex justify-between text-xs font-bold mb-1">
-                  <label className="text-on-surface">
-                    {t('badges.codeLabel')} <span className="text-error dark:text-red-400">*</span>
-                  </label>
-                  <span className="text-outline tabular-nums">{code.length}/50</span>
-                </div>
-                <input
-                  type="text"
-                  required
-                  maxLength={50}
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.toUpperCase())}
-                  placeholder={lang === 'en' ? 'e.g. STREAK_14D' : 'VD: STREAK_14D'}
-                  className="w-full h-10 px-3.5 rounded-xl border border-outline-variant font-mono text-sm uppercase focus:outline-none focus:border-primary"
-                />
-              </div>
-
               <div>
                 <div className="flex justify-between text-xs font-bold mb-1">
                   <label className="text-on-surface">
@@ -374,31 +345,18 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
                 />
               </div>
 
-              {/* Icon Key + Live Preview Tile */}
-              <div className="rounded-xl bg-surface-container-low p-4 border border-outline-variant/35 space-y-3">
-                <div className="flex items-center justify-between">
+              {/* Read-only Auto-Assigned Icon Preview */}
+              <div className="rounded-xl bg-surface-container-low p-4 border border-outline-variant/35">
+                <div className="flex items-center justify-between gap-3">
                   <div>
                     <p className="text-xs font-bold text-on-surface">{t('badges.iconPreview')}</p>
-                    <p className="text-[11px] font-mono text-primary dark:text-primary-fixed-dim mt-0.5">{iconKey}</p>
+                    <p className="text-[11px] font-mono text-primary dark:text-primary-fixed-dim mt-0.5">
+                      {ruleType} · {selectedPreset.key}
+                    </p>
                   </div>
-                  <span className={`w-12 h-12 rounded-2xl flex items-center justify-center ${selectedPreset.bg} ${selectedPreset.color}`}>
-                    <AppIcon name={iconKey} className="w-[26px] h-[26px]" />
+                  <span className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${selectedPreset.bg} ${selectedPreset.color}`}>
+                    <AppIcon name={selectedPreset.key} className="w-[26px] h-[26px]" />
                   </span>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {ICON_PRESETS.map((preset) => (
-                    <button
-                      key={preset.key}
-                      type="button"
-                      aria-label={preset.key}
-                      onClick={() => setIconKey(preset.key)}
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center border transition-all ${preset.bg} ${preset.color} ${
-                        iconKey === preset.key ? 'ring-2 ring-primary border-primary' : 'border-transparent'
-                      }`}
-                    >
-                      <AppIcon name={preset.key} className="w-[19px] h-[19px]" />
-                    </button>
-                  ))}
                 </div>
               </div>
 
@@ -407,10 +365,17 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
                   <label className="block text-xs font-bold text-on-surface mb-1">{t('badges.ruleType')}</label>
                   <select
                     value={ruleType}
-                    onChange={(e) => setRuleType(e.target.value as BadgeRuleType)}
-                    className="w-full h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-lowest text-on-surface text-xs font-bold"
+                    disabled={editingLocked}
+                    onChange={(e) => {
+                      const nextRule = e.target.value as BadgeRuleType;
+                      setRuleType(nextRule);
+                      if (nextRule === 'FIRST_LOG') {
+                        setThreshold('1');
+                      }
+                    }}
+                    className="w-full h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-lowest text-on-surface text-xs font-bold disabled:bg-surface-container disabled:text-outline"
                   >
-                    {Object.entries(RULE_LABELS).map(([k, v]) => (
+                    {Object.entries(BADGE_RULE_LABELS).map(([k, v]) => (
                       <option key={k} value={k}>
                         {translateDomainLabel(v, lang)}
                       </option>
@@ -420,28 +385,23 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
 
                 <div>
                   <label className="block text-xs font-bold text-on-surface mb-1">
-                    {t('badges.thresholdLabel')}
-                    {!thresholdOptional && (
-                      <>
-                        {' '}
-                        <span className="text-error dark:text-red-400">*</span>
-                      </>
-                    )}
+                    {t('badges.thresholdLabel')} <span className="text-error dark:text-red-400">*</span>
                   </label>
                   <input
                     type="number"
                     min={1}
-                    disabled={thresholdOptional}
-                    required={!thresholdOptional}
-                    value={thresholdOptional ? '' : threshold}
+                    max={isFirstLog ? 1 : 10000}
+                    disabled={isFirstLog || editingLocked}
+                    required
+                    value={isFirstLog ? '1' : threshold}
                     onChange={(e) => setThreshold(e.target.value)}
-                    placeholder={thresholdOptional ? t('badges.thresholdNone') : '7'}
+                    placeholder="7"
                     className="w-full h-10 px-3 rounded-xl border border-outline-variant text-sm font-bold disabled:bg-surface-container disabled:text-outline"
                   />
                 </div>
               </div>
               <p className="text-[11px] text-on-surface-variant -mt-2">
-                {t('badges.thresholdHint')}
+                {editingLocked ? t('badges.lockedRuleHint') : t('badges.thresholdHint')}
               </p>
 
               <div className="grid grid-cols-2 gap-3">

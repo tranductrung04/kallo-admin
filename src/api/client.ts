@@ -599,17 +599,49 @@ export const kalloApi = {
 
   // Badges
   listBadges: async () => {
-    const raw = await requestRaw<unknown>('/admin/badges?page=0&size=100');
+    const raw = await requestRaw<unknown>('/admin/badges?page=0&size=100&includeStats=true');
     return { items: normalizeListResult<unknown>(raw).map(normalizeBadgeItem) };
   },
   createBadge: async (item: Partial<BadgeItem>) => {
-    const raw = await requestRaw<unknown>('/admin/badges', { method: 'POST', body: JSON.stringify(item) });
+    const ruleType = item.ruleType ?? 'STREAK_DAYS';
+    const payload = {
+      name: item.name ?? '',
+      description: item.description ?? '',
+      ruleType,
+      threshold: ruleType === 'FIRST_LOG' ? 1 : (item.threshold ?? 1),
+      points: item.kPoints ?? 0,
+      active: item.active ?? true,
+      sortOrder: item.displayOrder ?? 0,
+    };
+    const raw = await requestRaw<unknown>('/admin/badges', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
     return { item: normalizeBadgeItem(normalizeEntityResult<unknown>(raw, ['item', 'badge'])) };
   },
   updateBadge: async (id: string, item: Partial<BadgeItem>) => {
-    const raw = await requestRaw<unknown>(`/admin/badges/${normalizeIdForPath(id)}`, {
+    const encodedId = normalizeIdForPath(id);
+    let version = typeof item.version === 'number' ? item.version : undefined;
+    if (version === undefined) {
+      const current = await requestRaw<unknown>(`/admin/badges/${encodedId}`);
+      const entity = normalizeEntityResult<Record<string, unknown>>(current, ['item', 'badge']);
+      version = typeof entity?.version === 'number' ? entity.version : 0;
+    }
+    const ruleType = item.ruleType ?? 'STREAK_DAYS';
+    const payload = {
+      version,
+      name: item.name ?? '',
+      description: item.description ?? '',
+      ruleType,
+      threshold: ruleType === 'FIRST_LOG' ? 1 : (item.threshold ?? 1),
+      points: item.kPoints ?? 0,
+      active: item.active ?? true,
+      sortOrder: item.displayOrder ?? 0,
+      reason: 'Updated by admin console',
+    };
+    const raw = await requestRaw<unknown>(`/admin/badges/${encodedId}`, {
       method: 'PUT',
-      body: JSON.stringify(item),
+      body: JSON.stringify(payload),
     });
     return { item: normalizeBadgeItem(normalizeEntityResult<unknown>(raw, ['item', 'badge'])) };
   },

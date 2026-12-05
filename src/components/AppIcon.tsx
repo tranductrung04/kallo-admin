@@ -29,7 +29,6 @@ import {
   Clock,
   Columns3,
   Copy,
-  Crown,
   Download,
   Droplets,
   Dumbbell,
@@ -245,24 +244,14 @@ const ICON_MAP: Record<string, LucideIcon> = {
   // Canonical Badge Icon Keys (shared with kallo-backend & kallo-frontend)
   'book-open': BookOpen,
   flame: Flame,
-  calendar: Calendar,
-  crown: Crown,
   users: Users,
   trophy: Trophy,
-  'badge-check': BadgeCheck,
   target: Target,
   droplets: Droplets,
   dumbbell: Dumbbell,
-
-  // Legacy Badge Icon Key Aliases
-  'first-log': BookOpen,
-  'streak-7': Flame,
-  'streak-30': Calendar,
-  'streak-100': Crown,
-  'first-friend': Users,
-  'challenger-1': Trophy,
-  'challenger-5': BadgeCheck,
-  'weight-goal-reached': Target,
+  utensils: Utensils,
+  clock: Clock,
+  'clipboard-list': ClipboardList,
 };
 
 interface AppIconProps {

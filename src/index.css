@@ -130,6 +130,14 @@
   .dark textarea::placeholder {
     color: var(--color-outline);
   }
+
+  input[type="password"]::-ms-reveal {
+    display: none;
+  }
+
+  input[type="password"]::-ms-clear {
+    display: none;
+  }
 }
 
 .tabular-nums {

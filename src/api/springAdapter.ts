@@ -20,7 +20,7 @@ import {
   UserRole,
   UserStatus,
 } from '../types/kallo';
-import { resolveBadgeIconPreset } from '../constants/badgeIcons';
+import { BADGE_RULE_LABELS, isBadgeRuleType } from '../constants/badgeIcons';
 
 export interface AuthUserProfile {
   id: string;
@@ -479,24 +479,26 @@ export function normalizeChronicConditionItem(raw: unknown): ChronicConditionIte
 
 export function normalizeBadgeItem(raw: unknown): BadgeItem {
   const b = isRecord(raw) ? raw : {};
-  const ruleType = String(b.ruleType ?? 'STREAK_DAYS') as BadgeRuleType;
-  const code = String(b.code ?? '');
-  const preset = resolveBadgeIconPreset(typeof b.iconKey === 'string' ? b.iconKey : null, code);
+  const rawRule = String(b.ruleType ?? '').trim().toUpperCase();
+  const ruleType: BadgeRuleType = isBadgeRuleType(rawRule) ? rawRule : 'STREAK_DAYS';
+  const threshold =
+    typeof b.threshold === 'number' && Number.isFinite(b.threshold) ? b.threshold : 1;
   return {
     id: String(b.id ?? ''),
-    code,
-    name: String(b.name ?? code),
+    name: String(b.name ?? ''),
     description: String(b.description ?? ''),
-    iconKey: preset.key,
-    iconBg: typeof b.iconBg === 'string' && b.iconBg ? b.iconBg : preset.bg,
-    iconColor: typeof b.iconColor === 'string' && b.iconColor ? b.iconColor : preset.color,
     ruleType,
-    ruleLabel: String(b.ruleLabel ?? ruleType),
-    threshold: typeof b.threshold === 'number' ? b.threshold : null,
+    ruleLabel:
+      typeof b.ruleLabel === 'string' && b.ruleLabel.trim()
+        ? b.ruleLabel
+        : BADGE_RULE_LABELS[ruleType],
+    threshold: ruleType === 'FIRST_LOG' ? 1 : threshold,
     kPoints: Number(b.kPoints ?? b.points ?? 0) || 0,
     displayOrder: Number(b.displayOrder ?? b.sortOrder ?? 0) || 0,
     earnedCount: Number(b.earnedCount ?? 0) || 0,
     active: Boolean(b.active ?? true),
+    locked: typeof b.locked === 'boolean' ? b.locked : undefined,
+    version: typeof b.version === 'number' ? b.version : undefined,
   };
 }
 
