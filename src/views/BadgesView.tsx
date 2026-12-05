@@ -270,7 +270,7 @@ export const BadgesView: React.FC<BadgesViewProps> = ({
                       {t('badges.thresholdPrefix', { val: b.threshold.toLocaleString(numberLocale) })}
                     </p>
                   </td>
-                  <td className="py-3.5 px-4 font-extrabold text-amber-700 dark:text-amber-300 tabular-nums">+{b.kPoints} K-Pts</td>
+                  <td className="py-3.5 px-4 font-extrabold text-amber-700 dark:text-amber-300 tabular-nums">+{b.kPoints} {t('common.pointsUnit')}</td>
                   <td className="py-3.5 px-4 font-semibold text-on-surface-variant tabular-nums">
                     <button
                       type="button"

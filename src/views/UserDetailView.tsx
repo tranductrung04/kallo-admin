@@ -201,7 +201,7 @@ export const UserDetailView: React.FC<UserDetailViewProps> = ({
             value: t('userDetail.tileTdeeUnit', { val: (user.tdee ?? 0).toLocaleString(numberLocale) }),
             icon: 'local_fire_department',
           },
-          { label: t('userDetail.tileKPoints'), value: `${(liveKPoints ?? user.kPoints ?? 0).toLocaleString(numberLocale)} K-Points`, icon: 'stars' },
+          { label: t('userDetail.tileKPoints'), value: `${(liveKPoints ?? user.kPoints ?? 0).toLocaleString(numberLocale)} ${t('common.pointsUnit')}`, icon: 'stars' },
           { label: t('userDetail.tileJoined'), value: `${user.createdAt || '—'} · ${user.lastLogin || '—'}`, icon: 'schedule' },
         ].map((tile) => (
           <div

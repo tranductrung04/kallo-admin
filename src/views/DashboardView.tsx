@@ -68,7 +68,7 @@ const AUDIT_ACTION_LABELS: Record<string, { vi: string; en: string }> = {
   BADGE_CREATED: { vi: 'Tạo huy hiệu', en: 'Badge created' },
   BADGE_UPDATED: { vi: 'Cập nhật huy hiệu', en: 'Badge updated' },
   BADGE_STATUS_CHANGED: { vi: 'Đổi trạng thái huy hiệu', en: 'Badge toggled' },
-  GAME_POINTS_ADJUSTED: { vi: 'Điều chỉnh K-Points', en: 'Points adjusted' },
+  GAME_POINTS_ADJUSTED: { vi: 'Điều chỉnh điểm', en: 'Points adjusted' },
   GAME_STREAK_ADJUSTED: { vi: 'Điều chỉnh Streak', en: 'Streak adjusted' },
   NOTIFICATION_TEMPLATE_CREATED: { vi: 'Tạo mẫu thông báo', en: 'Template created' },
   NOTIFICATION_TEMPLATE_UPDATED: { vi: 'Sửa mẫu thông báo', en: 'Template updated' },

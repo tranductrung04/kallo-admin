@@ -420,7 +420,7 @@ export const UserGamePanel: React.FC<UserGamePanelProps> = ({
                 <Coins className="w-4 h-4 text-amber-600 dark:text-amber-300" />
               </div>
               <p className="text-xl font-extrabold text-on-surface mt-1.5 tabular-nums">
-                {loadingState ? '…' : `${(gameState?.points.allTime ?? 0).toLocaleString(numberLocale)} K-Pts`}
+                {loadingState ? '…' : `${(gameState?.points.allTime ?? 0).toLocaleString(numberLocale)} ${t('common.pointsUnit')}`}
               </p>
             </div>
 
@@ -582,7 +582,7 @@ export const UserGamePanel: React.FC<UserGamePanelProps> = ({
                                   : 'text-error dark:text-red-400'
                               }`}
                             >
-                              {tx.points > 0 ? `+${tx.points}` : tx.points} K-Pts
+                              {tx.points > 0 ? `+${tx.points}` : tx.points} {t('common.pointsUnit')}
                             </td>
                             <td className="py-3 px-4 text-right font-mono text-[11px] text-outline" title={tx.sourceId}>
                               {tx.sourceId ? formatShortId(tx.sourceId) : '—'}
@@ -647,7 +647,7 @@ export const UserGamePanel: React.FC<UserGamePanelProps> = ({
                               </td>
                               <td className="py-3 px-4 font-bold text-on-surface tabular-nums whitespace-nowrap">
                                 {adj.kind === 'POINTS' && typeof adj.pointsDelta === 'number'
-                                  ? `${adj.pointsDelta > 0 ? `+${adj.pointsDelta}` : adj.pointsDelta} K-Pts`
+                                  ? `${adj.pointsDelta > 0 ? `+${adj.pointsDelta}` : adj.pointsDelta} ${t('common.pointsUnit')}`
                                   : adj.dateFrom && adj.dateTo
                                     ? (
                                       <span className="inline-flex items-center gap-1.5 font-mono text-[11px]">
@@ -734,7 +734,7 @@ export const UserGamePanel: React.FC<UserGamePanelProps> = ({
             <div className="rounded-xl bg-surface-container-low border border-outline-variant/35 px-3.5 py-2.5 flex items-center justify-between text-xs font-bold">
               <span className="text-on-surface-variant">{t('userGame.pointsPreview')}</span>
               <span className={`tabular-nums ${wouldGoNegative ? 'text-error dark:text-red-400' : 'text-on-surface'}`}>
-                {currentAllTime.toLocaleString(numberLocale)} → {projectedPoints.toLocaleString(numberLocale)} K-Pts
+                {currentAllTime.toLocaleString(numberLocale)} → {projectedPoints.toLocaleString(numberLocale)} {t('common.pointsUnit')}
               </span>
             </div>
 
