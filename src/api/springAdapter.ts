@@ -1,6 +1,7 @@
 import {
   ActivityCategory,
   ActivityTypeItem,
+  AdminAuditLogItem,
   BadgeItem,
   BadgeRuleType,
   ChronicConditionItem,
@@ -602,5 +603,32 @@ export function normalizeNotificationItem(raw: unknown): NotificationItem {
     timeAgo: String(n.timeAgo ?? formatDateShort(n.createdAt)),
     read: Boolean(n.read ?? n.isRead ?? false),
     targetRoute: typeof n.targetRoute === 'string' ? (n.targetRoute as NotificationItem['targetRoute']) : undefined,
+  };
+}
+
+function classifyAuditActionTone(action: string): AdminAuditLogItem['actionTone'] {
+  const upper = action.toUpperCase();
+  if (/(DISABLED|HIDDEN|REJECTED|REVOKED|CANCELLED)/.test(upper)) return 'danger';
+  if (/(CREATED|ENABLED|RESTORED|APPROVED|VERIFIED|SENT|IMPORTED)/.test(upper)) return 'success';
+  if (/(STATUS_CHANGED|ROLE_CHANGED|ADJUSTED|SCHEDULED)/.test(upper)) return 'warning';
+  return 'info';
+}
+
+export function normalizeAdminAuditLogItem(raw: unknown): AdminAuditLogItem {
+  const a = isRecord(raw) ? raw : {};
+  const action = String(a.action ?? '').trim().toUpperCase();
+  const targetType = String(a.targetType ?? '').trim().toUpperCase();
+
+  return {
+    id: String(a.id ?? ''),
+    actorId: String(a.actorId ?? ''),
+    action,
+    actionTone: classifyAuditActionTone(action),
+    targetType,
+    targetId: typeof a.targetId === 'string' && a.targetId ? a.targetId : undefined,
+    targetKey: typeof a.targetKey === 'string' && a.targetKey ? a.targetKey : undefined,
+    reason: typeof a.reason === 'string' && a.reason.trim() ? a.reason.trim() : undefined,
+    ipAddress: typeof a.ipAddress === 'string' && a.ipAddress.trim() ? a.ipAddress.trim() : undefined,
+    createdAt: typeof a.createdAt === 'string' ? a.createdAt : '',
   };
 }

@@ -1,5 +1,6 @@
 import {
   ActivityTypeItem,
+  AdminAuditLogItem,
   BadgeItem,
   ChronicConditionItem,
   FoodItem,
@@ -16,6 +17,7 @@ import {
   buildApiUrl,
   extractSpringErrorMessage,
   normalizeActivityTypeItem,
+  normalizeAdminAuditLogItem,
   normalizeAuthResult,
   normalizeAuthUser,
   normalizeBadgeItem,
@@ -62,6 +64,8 @@ export interface DashboardPayload {
   barValues: number[];
   pendingReviewCount: number;
   recentUsers: KalloUser[];
+  recentAuditLogs: AdminAuditLogItem[];
+  auditLogsTotal: number;
 }
 
 export interface UsersListResponse {
@@ -246,10 +250,11 @@ export const kalloApi = {
   // Dashboard (composed from real kallo-backend admin endpoints)
   getDashboard: async (timeframe: '7d' | '30d' | '90d' = '7d'): Promise<DashboardPayload> => {
     const days = timeframe === '90d' ? 90 : timeframe === '30d' ? 30 : 7;
-    const [overviewRes, usersRes, pendingSubsRes] = await Promise.allSettled([
+    const [overviewRes, usersRes, pendingSubsRes, auditRes] = await Promise.allSettled([
       requestRaw<unknown>(`/admin/gamification/overview?days=${days}`),
       requestRaw<unknown>('/admin/users?page=0&size=5&sort=createdAt,desc'),
       requestRaw<unknown>('/admin/food-submissions?status=PENDING&page=0&size=1'),
+      requestRaw<unknown>('/admin/audit-logs?page=0&size=5'),
     ]);
 
     const overview =
@@ -264,6 +269,10 @@ export const kalloApi = {
       pendingSubsRes.status === 'fulfilled'
         ? normalizePagedResult<FoodSubmission>(pendingSubsRes.value, 1, 1)
         : { items: [], total: 0, page: 1, pageSize: 1, totalPages: 1, raw: {} };
+    const auditPaged =
+      auditRes.status === 'fulfilled'
+        ? normalizePagedResult<unknown>(auditRes.value, 1, 5)
+        : { items: [], total: 0, page: 1, pageSize: 5, totalPages: 1, raw: {} };
 
     const totalUsersCount = usersPaged.total;
     const pendingReviewCount = pendingPaged.total;
@@ -287,6 +296,8 @@ export const kalloApi = {
       barValues: [],
       pendingReviewCount,
       recentUsers: usersPaged.items.map(normalizeKalloUser),
+      recentAuditLogs: auditPaged.items.map(normalizeAdminAuditLogItem),
+      auditLogsTotal: auditPaged.total,
     };
   },
 

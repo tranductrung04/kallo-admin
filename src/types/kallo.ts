@@ -298,3 +298,16 @@ export interface PushCampaignItem {
   bannerImage?: string;
 }
 
+export interface AdminAuditLogItem {
+  id: string;
+  actorId: string;
+  action: string;
+  actionTone: 'info' | 'warning' | 'danger' | 'success';
+  targetType: string;
+  targetId?: string;
+  targetKey?: string;
+  reason?: string;
+  ipAddress?: string;
+  createdAt: string;
+}
+

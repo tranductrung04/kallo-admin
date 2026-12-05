@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildApiUrl,
   extractSpringErrorMessage,
+  normalizeAdminAuditLogItem,
   normalizeAuthResult,
   normalizeBadgeItem,
   normalizeEntityResult,
@@ -204,4 +205,34 @@ test('normalizeGamificationOverview parses AdminGameOverviewResponse and handles
     topBadges: [],
     badgeAwardsByDay: [],
   });
+});
+
+test('normalizeAdminAuditLogItem classifies action tones and handles nullable fields', () => {
+  const created = normalizeAdminAuditLogItem({
+    id: 'log-1',
+    actorId: 'admin-1',
+    action: 'BADGE_CREATED',
+    targetType: 'BADGE',
+    targetId: 'bdg-1',
+    targetKey: 'Khởi đầu mới',
+    reason: null,
+    ipAddress: '127.0.0.1',
+    createdAt: '2026-12-05T14:30:00Z',
+  });
+  assert.deepEqual(created, {
+    id: 'log-1',
+    actorId: 'admin-1',
+    action: 'BADGE_CREATED',
+    actionTone: 'success',
+    targetType: 'BADGE',
+    targetId: 'bdg-1',
+    targetKey: 'Khởi đầu mới',
+    reason: undefined,
+    ipAddress: '127.0.0.1',
+    createdAt: '2026-12-05T14:30:00Z',
+  });
+
+  assert.equal(normalizeAdminAuditLogItem({ action: 'USER_DISABLED' }).actionTone, 'danger');
+  assert.equal(normalizeAdminAuditLogItem({ action: 'BADGE_STATUS_CHANGED' }).actionTone, 'warning');
+  assert.equal(normalizeAdminAuditLogItem({ action: 'FOOD_UPDATED' }).actionTone, 'info');
 });
