@@ -8,6 +8,7 @@ interface RightSideDrawerProps {
   title: string;
   subtitle?: React.ReactNode;
   closeAriaLabel?: string;
+  widthClass?: string;
   children: React.ReactNode;
 }
 
@@ -17,6 +18,7 @@ export const RightSideDrawer: React.FC<RightSideDrawerProps> = ({
   title,
   subtitle,
   closeAriaLabel,
+  widthClass = 'max-w-[500px]',
   children,
 }) => {
   const { t } = useI18n();
@@ -44,7 +46,7 @@ export const RightSideDrawer: React.FC<RightSideDrawerProps> = ({
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[500px] h-full bg-surface-container-lowest border-l border-outline-variant/35 shadow-2xl flex flex-col"
+        className={`w-full ${widthClass} h-full bg-surface-container-lowest border-l border-outline-variant/35 shadow-2xl flex flex-col`}
       >
         <div className="px-6 py-4 border-b border-outline-variant/35 flex items-center justify-between shrink-0">
           <div>

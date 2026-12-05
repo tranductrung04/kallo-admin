@@ -61,6 +61,7 @@ import { CreateUserInput, UsersView } from './views/UsersView';
 
 interface UserDetailRouteProps {
   users: KalloUser[];
+  currentAdminId?: string;
   onBack: () => void;
   onConfirmLockToggle: (userId: string) => void;
   onAssignRole: (userId: string, role: UserRole) => void;
@@ -72,6 +73,7 @@ interface UserDetailRouteProps {
 
 function UserDetailRoute({
   users,
+  currentAdminId,
   onBack,
   onConfirmLockToggle,
   onAssignRole,
@@ -125,6 +127,7 @@ function UserDetailRoute({
     <UserDetailView
       key={targetUser.id}
       user={targetUser}
+      currentAdminId={currentAdminId}
       onBack={onBack}
       onConfirmLockToggle={onConfirmLockToggle}
       onAssignRole={onAssignRole}
@@ -863,6 +866,7 @@ export default function App() {
             element={
               <UserDetailRoute
                 users={users}
+                currentAdminId={authUser?.id}
                 onBack={() => navigate(getPathForRoute('users'))}
                 onConfirmLockToggle={handleToggleUserLock}
                 onAssignRole={handleAssignRole}
@@ -1028,6 +1032,8 @@ export default function App() {
             element={
               <BadgesView
                 badges={badges}
+                onOpenUserDetail={handleOpenUserDetail}
+                onNotify={notify}
                 onSaveBadge={async (badge, isNew) => {
                   try {
                     const res = isNew

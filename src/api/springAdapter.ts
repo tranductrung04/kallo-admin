@@ -2,19 +2,32 @@ import {
   ActivityCategory,
   ActivityTypeItem,
   AdminAuditLogItem,
+  AdminBadgeRecipient,
+  AdminBadgeRef,
+  AdminBadgeStats,
+  AdminGameAdjustmentItem,
+  AdminPointsAdjustmentResult,
+  AdminPointTransaction,
+  AdminStreakAdjustmentResult,
+  AdminStreakOverrideItem,
+  AdminStreakSnapshot,
+  AdminUserGameState,
   BadgeItem,
   BadgeRuleType,
   ChronicConditionItem,
   FoodItem,
   FoodSource,
   FoodSubmission,
+  GameAdjustmentKind,
   GamificationOverview,
   GpsTrackingMode,
   IngredientItem,
   KalloUser,
   NotificationItem,
+  PointSource,
   PushCampaignItem,
   PushCampaignStatus,
+  StreakOverrideKind,
   SubmissionStatus,
   UserRole,
   UserStatus,
@@ -630,5 +643,183 @@ export function normalizeAdminAuditLogItem(raw: unknown): AdminAuditLogItem {
     reason: typeof a.reason === 'string' && a.reason.trim() ? a.reason.trim() : undefined,
     ipAddress: typeof a.ipAddress === 'string' && a.ipAddress.trim() ? a.ipAddress.trim() : undefined,
     createdAt: typeof a.createdAt === 'string' ? a.createdAt : '',
+  };
+}
+
+function toSignedInt(value: unknown): number {
+  const num = Number(value);
+  return Number.isFinite(num) ? Math.trunc(num) : 0;
+}
+
+function toFiniteNumber(value: unknown): number {
+  const num = Number(value);
+  return Number.isFinite(num) ? num : 0;
+}
+
+function normalizeGameAdjustmentKind(raw: unknown): GameAdjustmentKind {
+  const upper = String(raw ?? '').trim().toUpperCase();
+  if (
+    upper === 'POINTS' ||
+    upper === 'STREAK_GRANT' ||
+    upper === 'STREAK_REVOKE' ||
+    upper === 'STREAK_CLEAR'
+  ) {
+    return upper;
+  }
+  return 'POINTS';
+}
+
+function normalizeStreakSnapshot(raw: unknown): AdminStreakSnapshot {
+  const s = isRecord(raw) ? raw : {};
+  return {
+    current: toNonNegativeInt(s.current),
+    longest: toNonNegativeInt(s.longest),
+    lastCompletedDate:
+      typeof s.lastCompletedDate === 'string' && s.lastCompletedDate ? s.lastCompletedDate : undefined,
+  };
+}
+
+function normalizeBadgeRefList(raw: unknown): AdminBadgeRef[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(isRecord).map((item) => ({
+    id: String(item.id ?? ''),
+    name: String(item.name ?? ''),
+  }));
+}
+
+export function normalizeAdminBadgeStats(raw: unknown): AdminBadgeStats {
+  const payload = unwrapSpringPayload<unknown>(raw);
+  const s = isRecord(payload) ? payload : {};
+  const rawEarnedByDay = Array.isArray(s.earnedByDay) ? s.earnedByDay : [];
+
+  return {
+    badgeId: String(s.badgeId ?? ''),
+    asOf: typeof s.asOf === 'string' ? s.asOf : undefined,
+    earnedCount: toNonNegativeInt(s.earnedCount),
+    earnedInPeriod: toNonNegativeInt(s.earnedInPeriod),
+    activeUsers: toNonNegativeInt(s.activeUsers),
+    holderRate: Math.max(0, toFiniteNumber(s.holderRate)),
+    firstEarnedAt: typeof s.firstEarnedAt === 'string' && s.firstEarnedAt ? s.firstEarnedAt : undefined,
+    lastEarnedAt: typeof s.lastEarnedAt === 'string' && s.lastEarnedAt ? s.lastEarnedAt : undefined,
+    pointsAwarded: toNonNegativeInt(s.pointsAwarded),
+    earnedByDay: rawEarnedByDay.filter(isRecord).map((item) => ({
+      date: String(item.date ?? item.day ?? ''),
+      count: toNonNegativeInt(item.count ?? item.value),
+    })),
+  };
+}
+
+export function normalizeAdminBadgeRecipient(raw: unknown): AdminBadgeRecipient {
+  const r = isRecord(raw) ? raw : {};
+  return {
+    userId: String(r.userId ?? r.id ?? ''),
+    displayName: String(r.displayName ?? r.name ?? ''),
+    email: String(r.email ?? ''),
+    earnedAt: typeof r.earnedAt === 'string' ? r.earnedAt : '',
+  };
+}
+
+export function normalizeAdminPointTransaction(raw: unknown): AdminPointTransaction {
+  const t = isRecord(raw) ? raw : {};
+  const srcRaw = String(t.sourceType ?? '').trim().toUpperCase();
+  const sourceType: PointSource = srcRaw === 'ADMIN_ADJUSTMENT' ? 'ADMIN_ADJUSTMENT' : 'BADGE';
+
+  return {
+    id: String(t.id ?? ''),
+    points: toSignedInt(t.points),
+    sourceType,
+    sourceId: typeof t.sourceId === 'string' && t.sourceId ? t.sourceId : undefined,
+    occurredAt: typeof t.occurredAt === 'string' ? t.occurredAt : '',
+  };
+}
+
+export function normalizeAdminGameAdjustment(raw: unknown): AdminGameAdjustmentItem {
+  const g = isRecord(raw) ? raw : {};
+  return {
+    id: String(g.id ?? ''),
+    userId: String(g.userId ?? ''),
+    actorId: String(g.actorId ?? ''),
+    kind: normalizeGameAdjustmentKind(g.kind),
+    pointsDelta:
+      g.pointsDelta !== null && g.pointsDelta !== undefined ? toSignedInt(g.pointsDelta) : undefined,
+    dateFrom: typeof g.dateFrom === 'string' && g.dateFrom ? g.dateFrom : undefined,
+    dateTo: typeof g.dateTo === 'string' && g.dateTo ? g.dateTo : undefined,
+    resetLongest: Boolean(g.resetLongest),
+    reason: String(g.reason ?? ''),
+    clientRequestId: String(g.clientRequestId ?? ''),
+    beforeState: isRecord(g.beforeState) ? g.beforeState : undefined,
+    afterState: isRecord(g.afterState) ? g.afterState : undefined,
+    createdAt: typeof g.createdAt === 'string' ? g.createdAt : '',
+  };
+}
+
+export function normalizeAdminUserGameState(raw: unknown): AdminUserGameState {
+  const payload = unwrapSpringPayload<unknown>(raw);
+  const g = isRecord(payload) ? payload : {};
+  const pointsObj = isRecord(g.points) ? g.points : {};
+  const streakObj = isRecord(g.streak) ? g.streak : {};
+  const rawOverrides = Array.isArray(streakObj.overrides) ? streakObj.overrides : [];
+  const rawRecent = Array.isArray(g.recentAdjustments) ? g.recentAdjustments : [];
+
+  const overrides: AdminStreakOverrideItem[] = rawOverrides.filter(isRecord).map((o) => {
+    const kindRaw = String(o.kind ?? '').trim().toUpperCase();
+    const kind: StreakOverrideKind = kindRaw === 'REVOKE' ? 'REVOKE' : 'GRANT';
+    return {
+      date: String(o.date ?? ''),
+      kind,
+    };
+  });
+
+  return {
+    userId: String(g.userId ?? ''),
+    points: {
+      allTime: toNonNegativeInt(pointsObj.allTime),
+    },
+    streak: {
+      current: toNonNegativeInt(streakObj.current),
+      longest: toNonNegativeInt(streakObj.longest),
+      lastCompletedDate:
+        typeof streakObj.lastCompletedDate === 'string' && streakObj.lastCompletedDate
+          ? streakObj.lastCompletedDate
+          : undefined,
+      todayCompleted: Boolean(streakObj.todayCompleted),
+      atRisk: Boolean(streakObj.atRisk),
+      overrides,
+    },
+    badgesEarned: toNonNegativeInt(g.badgesEarned),
+    recentAdjustments: rawRecent.map(normalizeAdminGameAdjustment),
+  };
+}
+
+export function normalizeAdminPointsAdjustmentResult(raw: unknown): AdminPointsAdjustmentResult {
+  const payload = unwrapSpringPayload<unknown>(raw);
+  const r = isRecord(payload) ? payload : {};
+  const beforeObj = isRecord(r.before) ? r.before : {};
+  const afterObj = isRecord(r.after) ? r.after : {};
+
+  return {
+    adjustmentId: String(r.adjustmentId ?? ''),
+    kind: normalizeGameAdjustmentKind(r.kind),
+    delta: toSignedInt(r.delta),
+    before: { allTime: toNonNegativeInt(beforeObj.allTime) },
+    after: { allTime: toNonNegativeInt(afterObj.allTime) },
+    replayed: Boolean(r.replayed),
+    createdAt: typeof r.createdAt === 'string' ? r.createdAt : '',
+  };
+}
+
+export function normalizeAdminStreakAdjustmentResult(raw: unknown): AdminStreakAdjustmentResult {
+  const payload = unwrapSpringPayload<unknown>(raw);
+  const r = isRecord(payload) ? payload : {};
+
+  return {
+    adjustmentId: typeof r.adjustmentId === 'string' && r.adjustmentId ? r.adjustmentId : undefined,
+    changed: Boolean(r.changed),
+    before: normalizeStreakSnapshot(r.before),
+    after: normalizeStreakSnapshot(r.after),
+    badgesGranted: normalizeBadgeRefList(r.badgesGranted),
+    badgesWouldBeGranted: normalizeBadgeRefList(r.badgesWouldBeGranted),
+    replayed: Boolean(r.replayed),
+    createdAt: typeof r.createdAt === 'string' && r.createdAt ? r.createdAt : undefined,
   };
 }

@@ -311,3 +311,106 @@ export interface AdminAuditLogItem {
   createdAt: string;
 }
 
+export interface AdminBadgeStats {
+  badgeId: string;
+  asOf?: string;
+  earnedCount: number;
+  earnedInPeriod: number;
+  activeUsers: number;
+  holderRate: number;
+  firstEarnedAt?: string;
+  lastEarnedAt?: string;
+  pointsAwarded: number;
+  earnedByDay: DailyBadgeAwardStat[];
+}
+
+export interface AdminBadgeRecipient {
+  userId: string;
+  displayName: string;
+  email: string;
+  earnedAt: string;
+}
+
+export type PointSource = 'BADGE' | 'ADMIN_ADJUSTMENT';
+export type StreakOverrideKind = 'GRANT' | 'REVOKE';
+export type StreakAdjustmentOp = 'GRANT_DAYS' | 'REVOKE_DAYS' | 'CLEAR_OVERRIDES';
+export type GameAdjustmentKind = 'POINTS' | 'STREAK_GRANT' | 'STREAK_REVOKE' | 'STREAK_CLEAR';
+
+export interface AdminStreakOverrideItem {
+  date: string;
+  kind: StreakOverrideKind;
+}
+
+export interface AdminPointTransaction {
+  id: string;
+  points: number;
+  sourceType: PointSource;
+  sourceId?: string;
+  occurredAt: string;
+}
+
+export interface AdminGameAdjustmentItem {
+  id: string;
+  userId: string;
+  actorId: string;
+  kind: GameAdjustmentKind;
+  pointsDelta?: number;
+  dateFrom?: string;
+  dateTo?: string;
+  resetLongest: boolean;
+  reason: string;
+  clientRequestId: string;
+  beforeState?: Record<string, unknown>;
+  afterState?: Record<string, unknown>;
+  createdAt: string;
+}
+
+export interface AdminUserGameState {
+  userId: string;
+  points: {
+    allTime: number;
+  };
+  streak: {
+    current: number;
+    longest: number;
+    lastCompletedDate?: string;
+    todayCompleted: boolean;
+    atRisk: boolean;
+    overrides: AdminStreakOverrideItem[];
+  };
+  badgesEarned: number;
+  recentAdjustments: AdminGameAdjustmentItem[];
+}
+
+export interface AdminPointsAdjustmentResult {
+  adjustmentId: string;
+  kind: GameAdjustmentKind;
+  delta: number;
+  before: { allTime: number };
+  after: { allTime: number };
+  replayed: boolean;
+  createdAt: string;
+}
+
+export interface AdminBadgeRef {
+  id: string;
+  name: string;
+}
+
+export interface AdminStreakSnapshot {
+  current: number;
+  longest: number;
+  lastCompletedDate?: string;
+}
+
+export interface AdminStreakAdjustmentResult {
+  adjustmentId?: string;
+  changed: boolean;
+  before: AdminStreakSnapshot;
+  after: AdminStreakSnapshot;
+  badgesGranted: AdminBadgeRef[];
+  badgesWouldBeGranted: AdminBadgeRef[];
+  replayed: boolean;
+  createdAt?: string;
+}
+

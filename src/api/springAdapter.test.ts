@@ -4,6 +4,13 @@ import {
   buildApiUrl,
   extractSpringErrorMessage,
   normalizeAdminAuditLogItem,
+  normalizeAdminBadgeRecipient,
+  normalizeAdminBadgeStats,
+  normalizeAdminGameAdjustment,
+  normalizeAdminPointsAdjustmentResult,
+  normalizeAdminPointTransaction,
+  normalizeAdminStreakAdjustmentResult,
+  normalizeAdminUserGameState,
   normalizeAuthResult,
   normalizeBadgeItem,
   normalizeEntityResult,
@@ -235,4 +242,125 @@ test('normalizeAdminAuditLogItem classifies action tones and handles nullable fi
   assert.equal(normalizeAdminAuditLogItem({ action: 'USER_DISABLED' }).actionTone, 'danger');
   assert.equal(normalizeAdminAuditLogItem({ action: 'BADGE_STATUS_CHANGED' }).actionTone, 'warning');
   assert.equal(normalizeAdminAuditLogItem({ action: 'FOOD_UPDATED' }).actionTone, 'info');
+});
+
+test('normalizeAdminBadgeStats and normalizeAdminBadgeRecipient parse AdminGameStatsController payloads', () => {
+  const stats = normalizeAdminBadgeStats({
+    success: true,
+    data: {
+      badgeId: 'bdg-1',
+      asOf: '2026-12-05T14:00:00Z',
+      earnedCount: 25,
+      earnedInPeriod: 6,
+      activeUsers: 100,
+      holderRate: 0.25,
+      firstEarnedAt: '2026-11-10T08:00:00Z',
+      lastEarnedAt: null,
+      pointsAwarded: 750,
+      earnedByDay: [{ date: '2026-12-05', count: 2 }],
+    },
+  });
+
+  assert.deepEqual(stats, {
+    badgeId: 'bdg-1',
+    asOf: '2026-12-05T14:00:00Z',
+    earnedCount: 25,
+    earnedInPeriod: 6,
+    activeUsers: 100,
+    holderRate: 0.25,
+    firstEarnedAt: '2026-11-10T08:00:00Z',
+    lastEarnedAt: undefined,
+    pointsAwarded: 750,
+    earnedByDay: [{ date: '2026-12-05', count: 2 }],
+  });
+
+  const recipient = normalizeAdminBadgeRecipient({
+    userId: 'usr-1',
+    displayName: 'Nguyễn An',
+    email: 'an@kallo.tech',
+    earnedAt: '2026-12-05T10:15:00Z',
+  });
+  assert.deepEqual(recipient, {
+    userId: 'usr-1',
+    displayName: 'Nguyễn An',
+    email: 'an@kallo.tech',
+    earnedAt: '2026-12-05T10:15:00Z',
+  });
+});
+
+test('normalizeAdminUserGameState and adjustment normalizers preserve signed deltas and badge refs', () => {
+  const state = normalizeAdminUserGameState({
+    success: true,
+    data: {
+      userId: 'usr-1',
+      points: { allTime: 180 },
+      streak: {
+        current: 5,
+        longest: 12,
+        lastCompletedDate: '2026-12-05',
+        todayCompleted: true,
+        atRisk: false,
+        overrides: [{ date: '2026-12-03', kind: 'GRANT' }],
+      },
+      badgesEarned: 4,
+      recentAdjustments: [
+        {
+          id: 'adj-1',
+          userId: 'usr-1',
+          actorId: 'adm-1',
+          kind: 'POINTS',
+          pointsDelta: -20,
+          resetLongest: false,
+          reason: 'Điều chỉnh thử nghiệm',
+          clientRequestId: 'req-1',
+          beforeState: { allTime: 200 },
+          afterState: { allTime: 180 },
+          createdAt: '2026-12-05T12:00:00Z',
+        },
+      ],
+    },
+  });
+
+  assert.equal(state.points.allTime, 180);
+  assert.equal(state.streak.overrides[0]?.kind, 'GRANT');
+  assert.equal(state.recentAdjustments[0]?.pointsDelta, -20);
+
+  const tx = normalizeAdminPointTransaction({
+    id: 'tx-1',
+    points: -50,
+    sourceType: 'ADMIN_ADJUSTMENT',
+    sourceId: 'adj-1',
+    occurredAt: '2026-12-05T12:00:00Z',
+  });
+  assert.equal(tx.points, -50);
+  assert.equal(tx.sourceType, 'ADMIN_ADJUSTMENT');
+
+  const ptsRes = normalizeAdminPointsAdjustmentResult({
+    success: true,
+    data: {
+      adjustmentId: 'adj-1',
+      kind: 'POINTS',
+      delta: -20,
+      before: { allTime: 200 },
+      after: { allTime: 180 },
+      replayed: false,
+      createdAt: '2026-12-05T12:00:00Z',
+    },
+  });
+  assert.equal(ptsRes.delta, -20);
+  assert.equal(ptsRes.after.allTime, 180);
+
+  const streakPreview = normalizeAdminStreakAdjustmentResult({
+    success: true,
+    data: {
+      changed: true,
+      before: { current: 4, longest: 6, lastCompletedDate: '2026-12-04' },
+      after: { current: 7, longest: 7, lastCompletedDate: '2026-12-05' },
+      badgesWouldBeGranted: [{ id: 'bdg-7', name: 'Chuỗi 7 ngày' }],
+      replayed: false,
+    },
+  });
+  assert.equal(streakPreview.changed, true);
+  assert.deepEqual(streakPreview.badgesWouldBeGranted, [{ id: 'bdg-7', name: 'Chuỗi 7 ngày' }]);
+  assert.deepEqual(streakPreview.badgesGranted, []);
 });

@@ -5,6 +5,7 @@ import { formatShortId } from '../utils/formatId';
 import { translateDomainLabel } from '../utils/i18n';
 import { SafeImage } from '../components/SafeImage';
 import { AppIcon } from '../components/AppIcon';
+import { UserGamePanel } from '../components/UserGamePanel';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -20,6 +21,7 @@ import { TablePagination } from '../components/TablePagination';
 
 interface UserDetailViewProps {
   user: KalloUser;
+  currentAdminId?: string;
   onBack: () => void;
   onConfirmLockToggle: (userId: string) => void;
   onAssignRole: (userId: string, role: UserRole) => void;
@@ -31,6 +33,7 @@ interface UserDetailViewProps {
 
 export const UserDetailView: React.FC<UserDetailViewProps> = ({
   user,
+  currentAdminId,
   onBack,
   onConfirmLockToggle,
   onAssignRole,
@@ -40,6 +43,7 @@ export const UserDetailView: React.FC<UserDetailViewProps> = ({
   onNotify,
 }) => {
   const { lang, t, numberLocale } = useI18n();
+  const [liveKPoints, setLiveKPoints] = useState<number | null>(null);
   const [lockModalOpen, setLockModalOpen] = useState(false);
   const [roleModalOpen, setRoleModalOpen] = useState(false);
   const [selectedRole, setSelectedRole] = useState<UserRole>(user.role);
@@ -197,7 +201,7 @@ export const UserDetailView: React.FC<UserDetailViewProps> = ({
             value: t('userDetail.tileTdeeUnit', { val: (user.tdee ?? 0).toLocaleString(numberLocale) }),
             icon: 'local_fire_department',
           },
-          { label: t('userDetail.tileKPoints'), value: `${(user.kPoints ?? 0).toLocaleString(numberLocale)} K-Points`, icon: 'stars' },
+          { label: t('userDetail.tileKPoints'), value: `${(liveKPoints ?? user.kPoints ?? 0).toLocaleString(numberLocale)} K-Points`, icon: 'stars' },
           { label: t('userDetail.tileJoined'), value: `${user.createdAt || '—'} · ${user.lastLogin || '—'}`, icon: 'schedule' },
         ].map((tile) => (
           <div
@@ -226,6 +230,15 @@ export const UserDetailView: React.FC<UserDetailViewProps> = ({
           </div>
         ))}
       </div>
+
+      {/* Gamification State & Adjustments */}
+      <UserGamePanel
+        userId={user.id}
+        userName={user.name}
+        currentAdminId={currentAdminId}
+        onPointsLoaded={setLiveKPoints}
+        onNotify={onNotify}
+      />
 
       {/* Active Sessions */}
       <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-5 sm:p-6">

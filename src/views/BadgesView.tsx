@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { BadgeItem, BadgeRuleType } from '../types/kallo';
-import { Pencil, Plus, Search } from 'lucide-react';
+import { BarChart3, Pencil, Plus, Search } from 'lucide-react';
 import { AppIcon } from '../components/AppIcon';
+import { BadgeStatsDrawer } from '../components/BadgeStatsDrawer';
 import { TablePagination } from '../components/TablePagination';
 import { RightSideDrawer } from '../components/RightSideDrawer';
+import { ToastMessage } from '../components/Toast';
 import { useI18n } from '../contexts/LanguageContext';
 import { translateDomainLabel } from '../utils/i18n';
 import { BADGE_RULE_LABELS, getBadgeIconPresetByRuleType } from '../constants/badgeIcons';
@@ -12,9 +14,17 @@ interface BadgesViewProps {
   badges: BadgeItem[];
   onSaveBadge: (badge: BadgeItem, isNew: boolean) => void;
   onToggleActive: (id: string) => void;
+  onOpenUserDetail?: (userId: string) => void;
+  onNotify?: (type: ToastMessage['type'], title: string, description?: string) => void;
 }
 
-export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onToggleActive }) => {
+export const BadgesView: React.FC<BadgesViewProps> = ({
+  badges,
+  onSaveBadge,
+  onToggleActive,
+  onOpenUserDetail,
+  onNotify,
+}) => {
   const { lang, numberLocale, t } = useI18n();
   const [search, setSearch] = useState('');
   const [ruleFilter, setRuleFilter] = useState<'ALL' | BadgeRuleType>('ALL');
@@ -23,6 +33,7 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
   const [pageSize, setPageSize] = useState(5);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [statsBadge, setStatsBadge] = useState<BadgeItem | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingLocked, setEditingLocked] = useState(false);
   const [editingVersion, setEditingVersion] = useState<number | undefined>(undefined);
@@ -261,7 +272,13 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
                   </td>
                   <td className="py-3.5 px-4 font-extrabold text-amber-700 dark:text-amber-300 tabular-nums">+{b.kPoints} K-Pts</td>
                   <td className="py-3.5 px-4 font-semibold text-on-surface-variant tabular-nums">
-                    {b.earnedCount.toLocaleString(numberLocale)}
+                    <button
+                      type="button"
+                      onClick={() => setStatsBadge(b)}
+                      className="font-bold text-primary dark:text-primary-fixed-dim hover:underline cursor-pointer"
+                    >
+                      {b.earnedCount.toLocaleString(numberLocale)}
+                    </button>
                   </td>
                   <td className="py-3.5 px-4">
                     <button
@@ -282,14 +299,25 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
                     </button>
                   </td>
                   <td className="py-3.5 px-5 text-right">
-                    <button
-                      type="button"
-                      aria-label={`${t('common.edit')} ${b.name}`}
-                      onClick={() => openEdit(b)}
-                      className="p-2 rounded-lg text-on-surface-variant hover:bg-primary-fixed hover:text-primary dark:hover:text-primary-fixed-dim"
-                    >
-                      <Pencil className="w-[18px] h-[18px]" />
-                    </button>
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        aria-label={`${t('badges.statsAction')} ${b.name}`}
+                        title={t('badges.statsAction')}
+                        onClick={() => setStatsBadge(b)}
+                        className="p-2 rounded-lg text-on-surface-variant hover:bg-primary-fixed hover:text-primary dark:hover:text-primary-fixed-dim cursor-pointer"
+                      >
+                        <BarChart3 className="w-[18px] h-[18px]" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`${t('common.edit')} ${b.name}`}
+                        onClick={() => openEdit(b)}
+                        className="p-2 rounded-lg text-on-surface-variant hover:bg-primary-fixed hover:text-primary dark:hover:text-primary-fixed-dim cursor-pointer"
+                      >
+                        <Pencil className="w-[18px] h-[18px]" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
                 );
@@ -479,6 +507,14 @@ export const BadgesView: React.FC<BadgesViewProps> = ({ badges, onSaveBadge, onT
               </div>
             </form>
       </RightSideDrawer>
+
+      <BadgeStatsDrawer
+        badge={statsBadge}
+        open={Boolean(statsBadge)}
+        onClose={() => setStatsBadge(null)}
+        onOpenUserDetail={onOpenUserDetail}
+        onNotify={onNotify}
+      />
     </div>
   );
 };

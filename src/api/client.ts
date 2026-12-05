@@ -1,6 +1,13 @@
 import {
   ActivityTypeItem,
   AdminAuditLogItem,
+  AdminBadgeRecipient,
+  AdminBadgeStats,
+  AdminGameAdjustmentItem,
+  AdminPointsAdjustmentResult,
+  AdminPointTransaction,
+  AdminStreakAdjustmentResult,
+  AdminUserGameState,
   BadgeItem,
   ChronicConditionItem,
   FoodItem,
@@ -9,6 +16,7 @@ import {
   KalloUser,
   NotificationItem,
   PushCampaignItem,
+  StreakAdjustmentOp,
   UserRole,
   UserStatus,
 } from '../types/kallo';
@@ -18,6 +26,13 @@ import {
   extractSpringErrorMessage,
   normalizeActivityTypeItem,
   normalizeAdminAuditLogItem,
+  normalizeAdminBadgeRecipient,
+  normalizeAdminBadgeStats,
+  normalizeAdminGameAdjustment,
+  normalizeAdminPointsAdjustmentResult,
+  normalizeAdminPointTransaction,
+  normalizeAdminStreakAdjustmentResult,
+  normalizeAdminUserGameState,
   normalizeAuthResult,
   normalizeAuthUser,
   normalizeBadgeItem,
@@ -648,6 +663,120 @@ export const kalloApi = {
       body: JSON.stringify({ version, reason: 'Updated by admin console' }),
     });
     return { item: normalizeBadgeItem(normalizeEntityResult<unknown>(raw, ['item', 'badge'])) };
+  },
+  getBadgeStats: async (id: string, days = 30): Promise<AdminBadgeStats> => {
+    const raw = await requestRaw<unknown>(
+      `/admin/badges/${normalizeIdForPath(id)}/stats?days=${encodeURIComponent(String(days))}`
+    );
+    return normalizeAdminBadgeStats(raw);
+  },
+  listBadgeRecipients: async (
+    id: string,
+    params?: { q?: string; from?: string; to?: string; page?: number; size?: number }
+  ) => {
+    const qs = new URLSearchParams();
+    if (params?.q?.trim()) qs.set('q', params.q.trim());
+    if (params?.from?.trim()) qs.set('from', params.from.trim());
+    if (params?.to?.trim()) qs.set('to', params.to.trim());
+    qs.set('page', String(toZeroBasedPage(params?.page)));
+    qs.set('size', String(params?.size ?? 10));
+    const raw = await requestRaw<unknown>(
+      `/admin/badges/${normalizeIdForPath(id)}/recipients?${qs.toString()}`
+    );
+    const paged = normalizePagedResult<unknown>(raw, params?.page ?? 1, params?.size ?? 10);
+    return {
+      items: paged.items.map(normalizeAdminBadgeRecipient),
+      total: paged.total,
+      page: extractZeroBasedPage(paged.raw, params?.page ?? 1),
+      pageSize: paged.pageSize,
+      totalPages: paged.totalPages,
+    };
+  },
+
+  // User Gamification State & Adjustments
+  getUserGameState: async (userId: string): Promise<AdminUserGameState> => {
+    const raw = await requestRaw<unknown>(`/admin/users/${normalizeIdForPath(userId)}/game`);
+    return normalizeAdminUserGameState(raw);
+  },
+  listUserPointTransactions: async (userId: string, page = 1, size = 10) => {
+    const qs = new URLSearchParams({
+      page: String(toZeroBasedPage(page)),
+      size: String(size),
+    });
+    const raw = await requestRaw<unknown>(
+      `/admin/users/${normalizeIdForPath(userId)}/game/point-transactions?${qs.toString()}`
+    );
+    const paged = normalizePagedResult<unknown>(raw, page, size);
+    return {
+      items: paged.items.map(normalizeAdminPointTransaction),
+      total: paged.total,
+      page: extractZeroBasedPage(paged.raw, page),
+      pageSize: paged.pageSize,
+      totalPages: paged.totalPages,
+    };
+  },
+  listUserGameAdjustments: async (userId: string, page = 1, size = 10) => {
+    const qs = new URLSearchParams({
+      page: String(toZeroBasedPage(page)),
+      size: String(size),
+    });
+    const raw = await requestRaw<unknown>(
+      `/admin/users/${normalizeIdForPath(userId)}/game/adjustments?${qs.toString()}`
+    );
+    const paged = normalizePagedResult<unknown>(raw, page, size);
+    return {
+      items: paged.items.map(normalizeAdminGameAdjustment),
+      total: paged.total,
+      page: extractZeroBasedPage(paged.raw, page),
+      pageSize: paged.pageSize,
+      totalPages: paged.totalPages,
+    };
+  },
+  adjustUserPoints: async (
+    userId: string,
+    body: { clientRequestId: string; delta: number; reason: string }
+  ): Promise<AdminPointsAdjustmentResult> => {
+    const raw = await requestRaw<unknown>(
+      `/admin/users/${normalizeIdForPath(userId)}/game/points-adjustments`,
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }
+    );
+    return normalizeAdminPointsAdjustmentResult(raw);
+  },
+  previewUserStreak: async (
+    userId: string,
+    body: { op: StreakAdjustmentOp; from: string; to: string; resetLongest?: boolean }
+  ): Promise<AdminStreakAdjustmentResult> => {
+    const raw = await requestRaw<unknown>(
+      `/admin/users/${normalizeIdForPath(userId)}/game/streak-adjustments/preview`,
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }
+    );
+    return normalizeAdminStreakAdjustmentResult(raw);
+  },
+  adjustUserStreak: async (
+    userId: string,
+    body: {
+      clientRequestId: string;
+      op: StreakAdjustmentOp;
+      from: string;
+      to: string;
+      resetLongest?: boolean;
+      reason: string;
+    }
+  ): Promise<AdminStreakAdjustmentResult> => {
+    const raw = await requestRaw<unknown>(
+      `/admin/users/${normalizeIdForPath(userId)}/game/streak-adjustments`,
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }
+    );
+    return normalizeAdminStreakAdjustmentResult(raw);
   },
 
   // Push Notifications
