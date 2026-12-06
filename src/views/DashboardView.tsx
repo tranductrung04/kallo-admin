@@ -17,6 +17,7 @@ import { useI18n } from '../contexts/LanguageContext';
 import { AdminAuditLogItem, FoodItem, KalloUser, RouteId } from '../types/kallo';
 import { SafeImage } from '../components/SafeImage';
 import { TablePagination } from '../components/TablePagination';
+import { formatChartAxisLabel, getVisibleTickIndices } from '../utils/chartAxis';
 import { formatShortId } from '../utils/formatId';
 
 import { DashboardPayload } from '../api/client';
@@ -194,7 +195,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     return d.toISOString().slice(0, 10);
   });
   const [customEnd, setCustomEnd] = useState(() => new Date().toISOString().slice(0, 10));
-  const [hoverLineIdx, setHoverLineIdx] = useState<number | null>(5);
+  const [hoverLineIdx, setHoverLineIdx] = useState<number | null>(null);
   const [hoverBarIdx, setHoverBarIdx] = useState<number | null>(null);
   const [userTab, setUserTab] = useState<'all' | 'active' | 'locked'>('all');
   const [userSearch, setUserSearch] = useState('');
@@ -268,10 +269,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     });
   }, [series]);
 
-  const activeLinePoint =
+  const isDenseLine = linePoints.length > 14;
+  const visibleTickIndices = useMemo(
+    () => getVisibleTickIndices(linePoints.length, 6),
+    [linePoints.length]
+  );
+  const nonZeroCount = useMemo(
+    () => linePoints.filter((p) => p.value > 0).length,
+    [linePoints]
+  );
+  const activeLineIdx =
     hoverLineIdx !== null && hoverLineIdx >= 0 && hoverLineIdx < linePoints.length
-      ? linePoints[hoverLineIdx]
-      : linePoints[linePoints.length - 1] ?? null;
+      ? hoverLineIdx
+      : linePoints.length - 1;
+  const activeLinePoint = linePoints[activeLineIdx] ?? null;
+  const hitStripWidth = Math.max(6, (520 - 56) / Math.max(1, linePoints.length - 1));
 
   const activeBarVal =
     hoverBarIdx !== null && hoverBarIdx >= 0 && hoverBarIdx < series.barValues.length
@@ -380,6 +392,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 type="button"
                 onClick={() => {
                   setTimeframe(tf.id);
+                  setHoverLineIdx(null);
                   onTimeframeChange?.(tf.id);
                 }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${timeframe === tf.id
@@ -541,7 +554,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           <div className="relative w-full">
-            <svg viewBox="0 0 520 190" className="w-full h-48 overflow-visible">
+            <svg
+              viewBox="0 0 520 190"
+              className="w-full h-48 overflow-visible"
+              onMouseLeave={() => setHoverLineIdx(null)}
+            >
               <defs>
                 <linearGradient id="kalloLineFill" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0%" stopColor="var(--color-surface-tint)" stopOpacity="0.28" />
@@ -566,40 +583,72 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <polyline
                 fill="none"
                 className="stroke-primary dark:stroke-[#a78bfa]"
-                strokeWidth="3"
+                strokeWidth={linePoints.length > 31 ? '2' : '2.75'}
                 strokeLinecap="round"
                 strokeLinejoin="round"
                 points={polylinePath}
               />
 
+              {activeLinePoint && (
+                <line
+                  x1={activeLinePoint.x}
+                  y1={24}
+                  x2={activeLinePoint.x}
+                  y2={160}
+                  className="stroke-primary/40 dark:stroke-[#a78bfa]/40 pointer-events-none"
+                  strokeDasharray="3 3"
+                  strokeWidth="1.25"
+                />
+              )}
+
               {linePoints.map((pt, idx) => {
-                const active = hoverLineIdx === idx;
+                const isActive = idx === activeLineIdx;
+                const showDot =
+                  !isDenseLine || isActive || (pt.value > 0 && nonZeroCount <= 12);
+                const showTick = visibleTickIndices.has(idx);
+                const textAnchor = !isDenseLine
+                  ? 'middle'
+                  : idx === 0
+                    ? 'start'
+                    : idx === linePoints.length - 1
+                      ? 'end'
+                      : 'middle';
                 return (
                   <g
                     key={`pt-${idx}`}
                     onMouseEnter={() => setHoverLineIdx(idx)}
                     className="cursor-pointer"
                   >
-                    <circle cx={pt.x} cy={pt.y} r="14" fill="transparent" />
-                    <circle
-                      cx={pt.x}
-                      cy={pt.y}
-                      r={active ? 6 : 4}
-                      className={
-                        active
-                          ? 'fill-primary dark:fill-[#a78bfa] stroke-primary dark:stroke-[#a78bfa]'
-                          : 'fill-surface-container-lowest stroke-primary dark:stroke-[#a78bfa]'
-                      }
-                      strokeWidth="2.5"
+                    <rect
+                      x={pt.x - hitStripWidth / 2}
+                      y={20}
+                      width={hitStripWidth}
+                      height={150}
+                      fill="transparent"
                     />
-                    <text
-                      x={pt.x}
-                      y="180"
-                      textAnchor="middle"
-                      className="fill-outline text-[10.5px] font-semibold"
-                    >
-                      {pt.label}
-                    </text>
+                    {showDot && (
+                      <circle
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={isActive ? (isDenseLine ? 5.5 : 6) : isDenseLine ? 3.5 : 4}
+                        className={
+                          isActive
+                            ? 'fill-primary dark:fill-[#a78bfa] stroke-primary dark:stroke-[#a78bfa]'
+                            : 'fill-surface-container-lowest stroke-primary dark:stroke-[#a78bfa]'
+                        }
+                        strokeWidth={isDenseLine ? '2' : '2.5'}
+                      />
+                    )}
+                    {showTick && (
+                      <text
+                        x={pt.x}
+                        y="180"
+                        textAnchor={textAnchor}
+                        className="fill-outline text-[10.5px] font-semibold"
+                      >
+                        {formatChartAxisLabel(pt.label)}
+                      </text>
+                    )}
                   </g>
                 );
               })}
