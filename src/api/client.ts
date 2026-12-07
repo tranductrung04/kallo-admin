@@ -579,16 +579,31 @@ export const kalloApi = {
     return { items: normalizeListResult<unknown>(raw).map(normalizeChronicConditionItem) };
   },
   createCondition: async (item: Partial<ChronicConditionItem>) => {
+    const payload = {
+      code: (item.code ?? '').trim().toUpperCase(),
+      name: (item.name ?? '').trim(),
+      description: (item.description ?? '').trim(),
+      active: item.active ?? true,
+    };
     const raw = await requestRaw<unknown>('/admin/chronic-conditions', {
       method: 'POST',
-      body: JSON.stringify(item),
+      body: JSON.stringify(payload),
     });
     return { item: normalizeChronicConditionItem(normalizeEntityResult<unknown>(raw, ['item', 'condition'])) };
   },
   updateCondition: async (id: string, item: Partial<ChronicConditionItem>) => {
+    const payload: Record<string, unknown> = {
+      code: (item.code ?? '').trim().toUpperCase(),
+      name: (item.name ?? '').trim(),
+      description: (item.description ?? '').trim(),
+      active: item.active ?? true,
+    };
+    if (typeof item.version === 'number') {
+      payload.version = item.version;
+    }
     const raw = await requestRaw<unknown>(`/admin/chronic-conditions/${normalizeIdForPath(id)}`, {
       method: 'PUT',
-      body: JSON.stringify(item),
+      body: JSON.stringify(payload),
     });
     return { item: normalizeChronicConditionItem(normalizeEntityResult<unknown>(raw, ['item', 'condition'])) };
   },

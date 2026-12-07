@@ -5,6 +5,7 @@ import { AppIcon } from '../components/AppIcon';
 import { BadgeStatsDrawer } from '../components/BadgeStatsDrawer';
 import { TablePagination } from '../components/TablePagination';
 import { RightSideDrawer } from '../components/RightSideDrawer';
+import { Switch } from '../components/Switch';
 import { ToastMessage } from '../components/Toast';
 import { useI18n } from '../contexts/LanguageContext';
 import { translateDomainLabel } from '../utils/i18n';
@@ -280,23 +281,14 @@ export const BadgesView: React.FC<BadgesViewProps> = ({
                       {b.earnedCount.toLocaleString(numberLocale)}
                     </button>
                   </td>
-                  <td className="py-3.5 px-4">
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={b.active}
-                      aria-label={`${t('common.activate')} ${b.name}`}
-                      onClick={() => onToggleActive(b.id)}
-                      className={`relative w-10 h-5.5 rounded-full transition-colors ${
-                        b.active ? 'bg-primary' : 'bg-outline-variant'
-                      }`}
-                    >
-                      <span
-                        className={`absolute top-0.5 left-0.5 w-4.5 h-4.5 rounded-full bg-white shadow transition-transform ${
-                          b.active ? 'translate-x-4.5' : ''
-                        }`}
-                      />
-                    </button>
+                  <td className="py-3.5 px-4 whitespace-nowrap">
+                    <Switch
+                      checked={b.active}
+                      onChange={() => onToggleActive(b.id)}
+                      ariaLabel={`${t('common.activate')} ${b.name}`}
+                      checkedLabel={t('common.activate')}
+                      uncheckedLabel={t('common.inactive')}
+                    />
                   </td>
                   <td className="py-3.5 px-5 text-right">
                     <div className="inline-flex items-center gap-1">
@@ -472,22 +464,11 @@ export const BadgesView: React.FC<BadgesViewProps> = ({
 
               <div className="flex items-center justify-between pt-2 border-t border-outline-variant/30">
                 <span className="text-xs font-bold text-on-surface">{t('badges.activateNow')}</span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={active}
-                  aria-label={t('badges.activateNow')}
-                  onClick={() => setActive((p) => !p)}
-                  className={`relative w-10 h-5.5 rounded-full transition-colors ${
-                    active ? 'bg-primary' : 'bg-outline-variant'
-                  }`}
-                >
-                  <span
-                    className={`absolute top-0.5 left-0.5 w-4.5 h-4.5 rounded-full bg-white shadow transition-transform ${
-                      active ? 'translate-x-4.5' : ''
-                    }`}
-                  />
-                </button>
+                <Switch
+                  checked={active}
+                  onChange={setActive}
+                  ariaLabel={t('badges.activateNow')}
+                />
               </div>
 
               <div className="pt-4 flex justify-end gap-2.5 border-t border-outline-variant/30">

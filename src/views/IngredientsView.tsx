@@ -4,6 +4,7 @@ import { Pencil, Plus, Search } from 'lucide-react';
 import { TablePagination } from '../components/TablePagination';
 import { formatShortId } from '../utils/formatId';
 import { RightSideDrawer } from '../components/RightSideDrawer';
+import { Switch } from '../components/Switch';
 import { useI18n } from '../contexts/LanguageContext';
 import { translateDomainLabel } from '../utils/i18n';
 
@@ -299,23 +300,14 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
                       <span className="text-xs text-outline">{t('common.none')}</span>
                     )}
                   </td>
-                  <td className="py-3.5 px-4">
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={ing.active}
-                      aria-label={`${t('ingredients.colActive')}: ${ing.name}`}
-                      onClick={() => onToggleActive(ing.id)}
-                      className={`relative w-10 h-5.5 rounded-full transition-colors ${
-                        ing.active ? 'bg-primary' : 'bg-outline-variant'
-                      }`}
-                    >
-                      <span
-                        className={`absolute top-0.5 left-0.5 w-4.5 h-4.5 rounded-full bg-white shadow transition-transform ${
-                          ing.active ? 'translate-x-4.5' : ''
-                        }`}
-                      />
-                    </button>
+                  <td className="py-3.5 px-4 whitespace-nowrap">
+                    <Switch
+                      checked={ing.active}
+                      onChange={() => onToggleActive(ing.id)}
+                      ariaLabel={`${t('ingredients.colActive')}: ${ing.name}`}
+                      checkedLabel={t('common.activate')}
+                      uncheckedLabel={t('common.inactive')}
+                    />
                   </td>
                   <td className="py-3.5 px-5 text-right">
                     <button
@@ -443,22 +435,12 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-on-surface">{t('ingredients.allergenToggle')}</span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={formIsAllergen}
-                    aria-label={t('ingredients.allergenToggle')}
-                    onClick={() => setFormIsAllergen((p) => !p)}
-                    className={`relative w-10 h-5.5 rounded-full transition-colors ${
-                      formIsAllergen ? 'bg-error' : 'bg-outline-variant'
-                    }`}
-                  >
-                    <span
-                      className={`absolute top-0.5 left-0.5 w-4.5 h-4.5 rounded-full bg-white shadow transition-transform ${
-                        formIsAllergen ? 'translate-x-4.5' : ''
-                      }`}
-                    />
-                  </button>
+                  <Switch
+                    checked={formIsAllergen}
+                    onChange={setFormIsAllergen}
+                    ariaLabel={t('ingredients.allergenToggle')}
+                    tone="danger"
+                  />
                 </div>
 
                 {formIsAllergen && (
@@ -490,22 +472,11 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
 
               <div className="flex items-center justify-between pt-2 border-t border-outline-variant/30">
                 <span className="text-xs font-bold text-on-surface">{t('ingredients.activateNow')}</span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={formActive}
-                  aria-label={t('ingredients.activateNow')}
-                  onClick={() => setFormActive((p) => !p)}
-                  className={`relative w-10 h-5.5 rounded-full transition-colors ${
-                    formActive ? 'bg-primary' : 'bg-outline-variant'
-                  }`}
-                >
-                  <span
-                    className={`absolute top-0.5 left-0.5 w-4.5 h-4.5 rounded-full bg-white shadow transition-transform ${
-                      formActive ? 'translate-x-4.5' : ''
-                    }`}
-                  />
-                </button>
+                <Switch
+                  checked={formActive}
+                  onChange={setFormActive}
+                  ariaLabel={t('ingredients.activateNow')}
+                />
               </div>
 
               <div className="pt-4 flex justify-end gap-2.5 border-t border-outline-variant/30">

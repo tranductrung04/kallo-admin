@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ChronicConditionItem } from '../types/kallo';
 import { ToastMessage } from '../components/Toast';
-import { AppIcon } from '../components/AppIcon';
 import {
   BadgeCheck,
   ClipboardList,
@@ -15,6 +14,7 @@ import {
 } from 'lucide-react';
 import { TablePagination } from '../components/TablePagination';
 import { RightSideDrawer } from '../components/RightSideDrawer';
+import { Switch } from '../components/Switch';
 import { useI18n } from '../contexts/LanguageContext';
 
 interface ConditionsViewProps {
@@ -43,9 +43,6 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [badgeText, setBadgeText] = useState(t('conditions.defaultBadge'));
-  const [badgeTone, setBadgeTone] = useState<'danger' | 'secondary' | 'neutral'>('secondary');
-  const [highlightText, setHighlightText] = useState('');
   const [active, setActive] = useState(true);
 
   const filteredConditions = useMemo(() => {
@@ -57,8 +54,7 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
         q &&
         !c.code.toLowerCase().includes(q) &&
         !c.name.toLowerCase().includes(q) &&
-        !c.description.toLowerCase().includes(q) &&
-        !c.highlightText.toLowerCase().includes(q)
+        !c.description.toLowerCase().includes(q)
       ) {
         return false;
       }
@@ -71,25 +67,27 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
   const pagedConditions = filteredConditions.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const stats = useMemo(() => {
+    const total = conditions.length;
     const activeCount = conditions.filter((c) => c.active).length;
-    const activeRatio = conditions.length > 0 ? ((activeCount / conditions.length) * 100).toFixed(1) : '0.0';
+    const inactiveCount = total - activeCount;
+    const activeRatio = total > 0 ? `${((activeCount / total) * 100).toFixed(1)}%` : '0.0%';
     const totalUsers = conditions.reduce((acc, c) => acc + c.affectedUsers, 0);
+    const conditionsWithUsers = conditions.filter((c) => c.affectedUsers > 0).length;
     return {
-      total: 6 + conditions.length,
-      activeCount: 4 + activeCount,
-      activeRatio: conditions.length === 6 ? '83.3%' : `${activeRatio}%`,
+      total,
+      activeCount,
+      inactiveCount,
+      activeRatio,
       totalUsers,
+      conditionsWithUsers,
     };
   }, [conditions]);
 
   const openCreateModal = () => {
     setEditing(null);
-    setCode(`CD-${Math.floor(100 + Math.random() * 899)}`);
+    setCode('');
     setName('');
     setDescription('');
-    setBadgeText(t('conditions.defaultBadge'));
-    setBadgeTone('secondary');
-    setHighlightText(t('conditions.defaultHighlight'));
     setActive(true);
     setModalOpen(true);
   };
@@ -99,9 +97,6 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
     setCode(item.code);
     setName(item.name);
     setDescription(item.description);
-    setBadgeText(item.badgeText);
-    setBadgeTone(item.badgeTone);
-    setHighlightText(item.highlightText);
     setActive(item.active);
     setModalOpen(true);
   };
@@ -113,46 +108,32 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
       return;
     }
 
-    const nextItem: ChronicConditionItem = editing
-      ? {
-          ...editing,
-          code: code.trim().toUpperCase(),
-          name: name.trim(),
-          description: description.trim() || editing.description,
-          badgeText: badgeText.trim() || editing.badgeText,
-          badgeTone,
-          highlightText: highlightText.trim() || editing.highlightText,
-          active,
-        }
-      : {
-          id: `CND-${Date.now().toString().slice(-3)}`,
-          code: code.trim().toUpperCase(),
-          name: name.trim(),
-          description: description.trim() || t('conditions.defaultHighlight'),
-          badgeText: badgeText.trim() || t('conditions.defaultBadge'),
-          badgeTone,
-          highlightText: highlightText.trim() || t('conditions.defaultHighlight'),
-          highlightIcon: 'medical_information',
-          highlightTone: badgeTone === 'danger' ? 'danger' : 'primary',
-          affectedUsers: 0,
-          active,
-        };
+    const nextItem: ChronicConditionItem = {
+      id: editing ? editing.id : '',
+      code: code.trim().toUpperCase(),
+      name: name.trim(),
+      description: description.trim(),
+      affectedUsers: editing ? editing.affectedUsers : 0,
+      active,
+      ...(editing && typeof editing.version === 'number' ? { version: editing.version } : {}),
+    };
 
     onSaveCondition(nextItem, !editing);
     setModalOpen(false);
   };
 
   const handleExportCsv = () => {
+    const esc = (val: string) => `"${val.replace(/"/g, '""')}"`;
     const header =
       lang === 'en'
-        ? 'Code,Condition Name,Clinical Tag,Key Target,Users,Status\n'
-        : 'Mã bệnh,Tên bệnh mãn tính,Nhãn phân loại,Khuyến nghị trọng tâm,Người dùng,Trạng thái\n';
+        ? 'No.,Code,Condition Name,Description,Users,Status\n'
+        : 'STT,Mã bệnh,Tên bệnh mãn tính,Mô tả,Người dùng,Trạng thái\n';
     const body = filteredConditions
       .map(
-        (c) =>
-          `"${c.code}","${c.name}","${c.badgeText}","${c.highlightText}",${c.affectedUsers},"${
+        (c, idx) =>
+          `${idx + 1},${esc(c.code)},${esc(c.name)},${esc(c.description)},${c.affectedUsers},${esc(
             c.active ? t('conditions.statusActive') : t('conditions.statusInactive')
-          }"`
+          )}`
       )
       .join('\n');
     const blob = new Blob(['\ufeff' + header + body], { type: 'text/csv;charset=utf-8;' });
@@ -163,19 +144,6 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
     a.click();
     URL.revokeObjectURL(url);
     onNotify('success', t('conditions.exportTitle'), t('conditions.exportDesc', { count: filteredConditions.length }));
-  };
-
-  const badgeToneCls = (tone: ChronicConditionItem['badgeTone']) => {
-    if (tone === 'danger') return 'bg-error-container text-on-error-container';
-    if (tone === 'secondary') return 'bg-secondary-fixed text-on-secondary-fixed';
-    return 'bg-surface-container-high text-on-surface-variant';
-  };
-
-  const highlightToneCls = (tone: ChronicConditionItem['highlightTone']) => {
-    if (tone === 'danger') return 'text-error dark:text-red-400 bg-error-container/50';
-    if (tone === 'tertiary') return 'text-tertiary bg-tertiary-fixed/70';
-    if (tone === 'primary') return 'text-primary dark:text-primary-fixed-dim bg-primary-fixed/60';
-    return 'text-on-surface-variant bg-surface-container';
   };
 
   return (
@@ -216,8 +184,12 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
               <ClipboardList className="w-5 h-5" />
             </span>
           </div>
-          <p className="text-3xl font-extrabold text-on-surface mt-3 tabular-nums">{stats.total}</p>
-          <p className="text-xs font-semibold text-on-surface-variant mt-1.5">{t('conditions.kpiTotalSub')}</p>
+          <p className="text-3xl font-extrabold text-on-surface mt-3 tabular-nums">
+            {stats.total.toLocaleString(numberLocale)}
+          </p>
+          <p className="text-xs font-semibold text-on-surface-variant mt-1.5">
+            {t('conditions.kpiTotalSub', { inactive: stats.inactiveCount.toLocaleString(numberLocale) })}
+          </p>
         </div>
 
         <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-5 shadow-xs">
@@ -227,7 +199,9 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
               <BadgeCheck className="w-5 h-5" />
             </span>
           </div>
-          <p className="text-3xl font-extrabold text-on-surface mt-3 tabular-nums">{stats.activeCount}</p>
+          <p className="text-3xl font-extrabold text-on-surface mt-3 tabular-nums">
+            {stats.activeCount.toLocaleString(numberLocale)}
+          </p>
           <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 mt-1.5">
             {t('conditions.kpiActiveSub', { ratio: stats.activeRatio })}
           </p>
@@ -243,7 +217,9 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
           <p className="text-3xl font-extrabold text-on-surface mt-3 tabular-nums">
             {stats.totalUsers.toLocaleString(numberLocale)}
           </p>
-          <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 mt-1.5">{t('conditions.kpiUsersSub')}</p>
+          <p className="text-xs font-semibold text-on-surface-variant mt-1.5">
+            {t('conditions.kpiUsersSub', { count: stats.conditionsWithUsers.toLocaleString(numberLocale) })}
+          </p>
         </div>
       </div>
 
@@ -311,7 +287,8 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-surface-container-low/60 border-b border-outline-variant/30 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
-                  <th className="py-3.5 px-5">{t('conditions.colCode')}</th>
+                  <th className="py-3.5 px-4 w-14 text-center">{t('conditions.colIndex')}</th>
+                  <th className="py-3.5 px-4">{t('conditions.colCode')}</th>
                   <th className="py-3.5 px-4">{t('conditions.colName')}</th>
                   <th className="py-3.5 px-4">{t('conditions.colDesc')}</th>
                   <th className="py-3.5 px-4 text-right">{t('conditions.colProfiles')}</th>
@@ -322,43 +299,28 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
               <tbody className="divide-y divide-outline-variant/25 text-xs">
                 {filteredConditions.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-12 text-center text-on-surface-variant">
+                    <td colSpan={7} className="py-12 text-center text-on-surface-variant">
                       {t('conditions.empty')}
                     </td>
                   </tr>
                 ) : (
-                  pagedConditions.map((item) => (
+                  pagedConditions.map((item, idx) => (
                     <tr key={item.id} className="hover:bg-surface-container-low/50 transition-colors">
-                      <td className="py-4 px-5 whitespace-nowrap align-top">
-                        <span className="inline-flex px-2.5 py-1 rounded-lg bg-primary-fixed text-on-primary-fixed-variant font-mono font-bold text-[11px]">
-                          {item.code}
-                        </span>
+                      <td className="py-4 px-4 text-center font-bold text-outline tabular-nums align-top whitespace-nowrap">
+                        {(safePage - 1) * pageSize + idx + 1}
+                      </td>
+                      <td className="py-4 px-4 whitespace-nowrap align-top font-mono text-xs text-on-surface">
+                        {item.code}
                       </td>
 
                       <td className="py-4 px-4 align-top min-w-[210px]">
                         <p className="text-sm font-extrabold text-on-surface">{item.name}</p>
-                        <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                          <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold ${badgeToneCls(item.badgeTone)}`}>
-                            {item.badgeText}
-                          </span>
-                          {item.secondaryBadge && (
-                            <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-tertiary-fixed text-on-tertiary-fixed-variant">
-                              {item.secondaryBadge}
-                            </span>
-                          )}
-                        </div>
                       </td>
 
                       <td className="py-4 px-4 align-top max-w-lg">
-                        <p className="text-xs text-on-surface-variant leading-relaxed">{item.description}</p>
-                        <div
-                          className={`mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold ${highlightToneCls(
-                            item.highlightTone
-                          )}`}
-                        >
-                          <AppIcon name={item.highlightIcon} className="w-[15px] h-[15px]" />
-                          {item.highlightText}
-                        </div>
+                        <p className="text-xs text-on-surface-variant leading-relaxed">
+                          {item.description || '—'}
+                        </p>
                       </td>
 
                       <td className="py-4 px-4 text-right whitespace-nowrap align-top">
@@ -369,27 +331,13 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
                       </td>
 
                       <td className="py-4 px-4 whitespace-nowrap align-top">
-                        <button
-                          type="button"
-                          onClick={() => onToggleActive(item.id)}
-                          className="inline-flex items-center gap-2 group"
-                          aria-label={`${t('common.status')}: ${item.name}`}
-                        >
-                          <span
-                            className={`w-10 h-5.5 rounded-full p-0.5 transition-colors flex items-center ${
-                              item.active ? 'bg-primary justify-end' : 'bg-outline-variant justify-start'
-                            }`}
-                          >
-                            <span className="w-4.5 h-4.5 rounded-full bg-white shadow-xs" />
-                          </span>
-                          <span
-                            className={`text-[11px] font-bold ${
-                              item.active ? 'text-emerald-700 dark:text-emerald-400' : 'text-on-surface-variant'
-                            }`}
-                          >
-                            {item.active ? t('common.activate') : t('common.inactive')}
-                          </span>
-                        </button>
+                        <Switch
+                          checked={item.active}
+                          onChange={() => onToggleActive(item.id)}
+                          ariaLabel={`${t('common.status')}: ${item.name}`}
+                          checkedLabel={t('common.activate')}
+                          uncheckedLabel={t('common.inactive')}
+                        />
                       </td>
 
                       <td className="py-4 px-5 text-right whitespace-nowrap align-top">
@@ -434,45 +382,23 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
                 >
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-2">
-                      <span className="px-2.5 py-1 rounded-lg bg-primary-fixed text-on-primary-fixed-variant font-mono font-bold text-[11px]">
+                      <span className="font-mono text-xs text-on-surface">
                         {item.code}
                       </span>
-                      <button
-                        type="button"
-                        onClick={() => onToggleActive(item.id)}
-                        aria-label={`${t('common.status')}: ${item.name}`}
-                        className={`w-10 h-5.5 rounded-full p-0.5 transition-colors flex items-center ${
-                          item.active ? 'bg-primary justify-end' : 'bg-outline-variant justify-start'
-                        }`}
-                      >
-                        <span className="w-4.5 h-4.5 rounded-full bg-white shadow-xs" />
-                      </button>
+                      <Switch
+                        checked={item.active}
+                        onChange={() => onToggleActive(item.id)}
+                        ariaLabel={`${t('common.status')}: ${item.name}`}
+                      />
                     </div>
 
                     <div>
                       <h3 className="text-base font-extrabold text-on-surface">{item.name}</h3>
-                      <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                        <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold ${badgeToneCls(item.badgeTone)}`}>
-                          {item.badgeText}
-                        </span>
-                        {item.secondaryBadge && (
-                          <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-tertiary-fixed text-on-tertiary-fixed-variant">
-                            {item.secondaryBadge}
-                          </span>
-                        )}
-                      </div>
                     </div>
 
-                    <p className="text-xs text-on-surface-variant leading-relaxed">{item.description}</p>
-
-                    <div
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold ${highlightToneCls(
-                        item.highlightTone
-                      )}`}
-                    >
-                      <AppIcon name={item.highlightIcon} className="w-[15px] h-[15px]" />
-                      {item.highlightText}
-                    </div>
+                    <p className="text-xs text-on-surface-variant leading-relaxed">
+                      {item.description || '—'}
+                    </p>
                   </div>
 
                   <div className="pt-3 border-t border-outline-variant/25 flex items-center justify-between text-xs">
@@ -517,7 +443,7 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
         title={editing ? t('conditions.drawerEditTitle') : t('conditions.drawerCreateTitle')}
         subtitle={
           <p className="text-xs font-mono font-bold text-primary dark:text-primary-fixed-dim mt-0.5">
-            {t('conditions.drawerSubtitle', { code: code || 'ICD/Kallo' })}
+            {t('conditions.drawerSubtitle', { code: code.trim().toUpperCase() || '—' })}
           </p>
         }
         closeAriaLabel={t('conditions.drawerCloseAria')}
@@ -552,42 +478,6 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold text-on-surface mb-1">{t('conditions.badgeLabel')}</label>
-              <input
-                type="text"
-                value={badgeText}
-                onChange={(e) => setBadgeText(e.target.value)}
-                placeholder={t('conditions.badgePlaceholder')}
-                className="w-full h-10 px-3.5 rounded-xl border border-outline-variant text-xs focus:outline-none focus:border-primary"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-on-surface mb-1">{t('conditions.toneLabel')}</label>
-              <select
-                value={badgeTone}
-                onChange={(e) => setBadgeTone(e.target.value as 'danger' | 'secondary' | 'neutral')}
-                className="w-full h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-lowest text-on-surface text-xs font-bold focus:outline-none focus:border-primary"
-              >
-                <option value="danger">{t('conditions.toneDanger')}</option>
-                <option value="secondary">{t('conditions.toneSecondary')}</option>
-                <option value="neutral">{t('conditions.toneNeutral')}</option>
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-on-surface mb-1">{t('conditions.highlightLabel')}</label>
-            <input
-              type="text"
-              value={highlightText}
-              onChange={(e) => setHighlightText(e.target.value)}
-              placeholder={t('conditions.highlightPlaceholder')}
-              className="w-full h-10 px-3.5 rounded-xl border border-outline-variant text-xs focus:outline-none focus:border-primary"
-            />
-          </div>
-
           <div>
             <label className="block text-xs font-bold text-on-surface mb-1">{t('conditions.descLabel')}</label>
             <textarea
@@ -604,22 +494,11 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
               <p className="text-xs font-bold text-on-surface">{t('conditions.activateNow')}</p>
               <p className="text-[11px] text-on-surface-variant">{t('conditions.activateHint')}</p>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={active}
-              aria-label={t('conditions.activateNow')}
-              onClick={() => setActive((p) => !p)}
-              className={`relative w-10 h-5.5 rounded-full transition-colors ${
-                active ? 'bg-primary' : 'bg-outline-variant'
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 left-0.5 w-4.5 h-4.5 rounded-full bg-white shadow transition-transform ${
-                  active ? 'translate-x-4.5' : ''
-                }`}
-              />
-            </button>
+            <Switch
+              checked={active}
+              onChange={setActive}
+              ariaLabel={t('conditions.activateNow')}
+            />
           </div>
 
           <div className="pt-4 flex justify-end gap-2.5 border-t border-outline-variant/30">

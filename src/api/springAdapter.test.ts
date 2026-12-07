@@ -13,6 +13,7 @@ import {
   normalizeAdminUserGameState,
   normalizeAuthResult,
   normalizeBadgeItem,
+  normalizeChronicConditionItem,
   normalizeEntityResult,
   normalizeGamificationOverview,
   normalizeListResult,
@@ -363,4 +364,52 @@ test('normalizeAdminUserGameState and adjustment normalizers preserve signed del
   assert.equal(streakPreview.changed, true);
   assert.deepEqual(streakPreview.badgesWouldBeGranted, [{ id: 'bdg-7', name: 'Chuỗi 7 ngày' }]);
   assert.deepEqual(streakPreview.badgesGranted, []);
+});
+
+test('normalizeChronicConditionItem maps only DB fields without fabricated UI defaults', () => {
+  const item = normalizeChronicConditionItem({
+    id: 'cond-1',
+    code: 'HYPERTENSION',
+    name: 'Tăng huyết áp',
+    description: 'Hạn chế muối natri trong khẩu phần hằng ngày',
+    userCount: 42,
+    active: true,
+    version: 3,
+    hasMenuRules: true,
+    menuRuleEffect: 'Giới hạn Natri < 1500mg',
+  });
+
+  assert.deepEqual(item, {
+    id: 'cond-1',
+    code: 'HYPERTENSION',
+    name: 'Tăng huyết áp',
+    description: 'Hạn chế muối natri trong khẩu phần hằng ngày',
+    affectedUsers: 42,
+    active: true,
+    version: 3,
+  });
+
+  const rawRecord = item as unknown as Record<string, unknown>;
+  for (const forbiddenKey of [
+    'badgeText',
+    'badgeTone',
+    'secondaryBadge',
+    'highlightText',
+    'highlightIcon',
+    'highlightTone',
+    'sodiumLimitMg',
+  ]) {
+    assert.equal(forbiddenKey in rawRecord, false, `Unexpected fabricated field ${forbiddenKey}`);
+  }
+
+  const minimal = normalizeChronicConditionItem({
+    id: 'cond-2',
+    code: 'GOUT',
+    name: 'Gout',
+    active: false,
+  });
+  assert.equal(minimal.description, '');
+  assert.equal(minimal.affectedUsers, 0);
+  assert.equal(minimal.active, false);
+  assert.equal(minimal.version, undefined);
 });

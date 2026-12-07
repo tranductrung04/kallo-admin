@@ -12,6 +12,7 @@ import {
 import { FoodItem, FoodSource, RouteId } from '../types/kallo';
 import { SafeImage } from '../components/SafeImage';
 import { TablePagination } from '../components/TablePagination';
+import { Switch } from '../components/Switch';
 import { formatShortId } from '../utils/formatId';
 import { useI18n } from '../contexts/LanguageContext';
 import { translateDomainLabel } from '../utils/i18n';
@@ -229,27 +230,14 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
             </select>
           </div>
 
-          <label className="inline-flex items-center gap-2.5 cursor-pointer select-none text-xs font-bold text-on-surface-variant">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={showHidden}
-              onClick={() => {
-                setShowHidden((p) => !p);
-                setPage(1);
-              }}
-              className={`relative w-10 h-5.5 rounded-full transition-colors ${
-                showHidden ? 'bg-primary' : 'bg-outline-variant'
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 left-0.5 w-4.5 h-4.5 rounded-full bg-white shadow transition-transform ${
-                  showHidden ? 'translate-x-4.5' : ''
-                }`}
-              />
-            </button>
-            {t('foods.showHidden')}
-          </label>
+          <Switch
+            checked={showHidden}
+            onChange={(next) => {
+              setShowHidden(next);
+              setPage(1);
+            }}
+            label={t('foods.showHidden')}
+          />
         </div>
 
         <div className="overflow-x-auto">

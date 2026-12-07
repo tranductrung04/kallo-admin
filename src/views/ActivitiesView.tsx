@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { TablePagination } from '../components/TablePagination';
 import { RightSideDrawer } from '../components/RightSideDrawer';
+import { Switch } from '../components/Switch';
 import { useI18n } from '../contexts/LanguageContext';
 import { translateDomainLabel } from '../utils/i18n';
 
@@ -439,10 +440,8 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
                     <td className="py-3.5 px-4 text-center font-bold text-outline tabular-nums">
                       {(safePage - 1) * pageSize + idx + 1}
                     </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span className="font-mono font-bold text-[11px] px-2 py-0.5 rounded bg-surface-container text-on-surface">
-                        {item.code}
-                      </span>
+                    <td className="py-3.5 px-4 whitespace-nowrap font-mono text-xs text-on-surface">
+                      {item.code}
                     </td>
                     <td className="py-3.5 px-4 min-w-[220px]">
                       <div className="flex items-center gap-3">
@@ -463,10 +462,8 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
                         </div>
                       </div>
                     </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${item.categoryBg} ${item.categoryColor}`}>
-                        {translateDomainLabel(item.category, lang)}
-                      </span>
+                    <td className="py-3.5 px-4 whitespace-nowrap text-xs font-medium text-on-surface-variant">
+                      {translateDomainLabel(item.category, lang)}
                     </td>
                     <td className="py-3.5 px-3 text-right font-semibold text-on-surface-variant tabular-nums">
                       {item.metLight.toFixed(1)}
@@ -483,27 +480,13 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
                       {item.displayOrder}
                     </td>
                     <td className="py-3.5 px-4 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => onToggleActive(item.id)}
-                        className="inline-flex items-center gap-2 group"
-                        aria-label={`${t('common.status')}: ${lang === 'en' && item.englishName ? item.englishName : item.name}`}
-                      >
-                        <span
-                          className={`w-10 h-5.5 rounded-full p-0.5 transition-colors flex items-center ${
-                            item.active ? 'bg-primary justify-end' : 'bg-outline-variant justify-start'
-                          }`}
-                        >
-                          <span className="w-4.5 h-4.5 rounded-full bg-white shadow-xs" />
-                        </span>
-                        <span
-                          className={`text-[11px] font-bold ${
-                            item.active ? 'text-emerald-700 dark:text-emerald-400' : 'text-on-surface-variant'
-                          }`}
-                        >
-                          {item.active ? t('common.activate') : t('common.inactive')}
-                        </span>
-                      </button>
+                      <Switch
+                        checked={item.active}
+                        onChange={() => onToggleActive(item.id)}
+                        ariaLabel={`${t('common.status')}: ${lang === 'en' && item.englishName ? item.englishName : item.name}`}
+                        checkedLabel={t('common.activate')}
+                        uncheckedLabel={t('common.inactive')}
+                      />
                     </td>
                     <td className="py-3.5 px-5 text-right whitespace-nowrap">
                       <button
@@ -760,22 +743,11 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
               <p className="text-xs font-bold text-on-surface">{t('activities.statusLabel')}</p>
               <p className="text-[11px] text-on-surface-variant">{t('activities.statusHint')}</p>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={active}
-              aria-label={t('activities.statusLabel')}
-              onClick={() => setActive((p) => !p)}
-              className={`relative w-10 h-5.5 rounded-full transition-colors ${
-                active ? 'bg-primary' : 'bg-outline-variant'
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 left-0.5 w-4.5 h-4.5 rounded-full bg-white shadow transition-transform ${
-                  active ? 'translate-x-4.5' : ''
-                }`}
-              />
-            </button>
+            <Switch
+              checked={active}
+              onChange={setActive}
+              ariaLabel={t('activities.statusLabel')}
+            />
           </div>
 
           <div className="pt-4 flex justify-end gap-2.5 border-t border-outline-variant/30">

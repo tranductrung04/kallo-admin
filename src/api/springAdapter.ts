@@ -460,32 +460,14 @@ export function normalizeActivityTypeItem(raw: unknown): ActivityTypeItem {
 
 export function normalizeChronicConditionItem(raw: unknown): ChronicConditionItem {
   const c = isRecord(raw) ? raw : {};
-  const hasRules = Boolean(c.hasMenuRules ?? false);
   return {
-    id: String(c.id ?? c.code ?? ''),
+    id: String(c.id ?? ''),
     code: String(c.code ?? ''),
-    name: String(c.name ?? c.code ?? ''),
-    description: String(c.description ?? ''),
-    badgeText: String(c.badgeText ?? (hasRules ? 'Có quy tắc thực đơn' : 'Danh mục chuẩn')),
-    badgeTone:
-      c.badgeTone === 'danger' || c.badgeTone === 'secondary' || c.badgeTone === 'neutral'
-        ? c.badgeTone
-        : hasRules
-          ? 'secondary'
-          : 'neutral',
-    secondaryBadge: typeof c.secondaryBadge === 'string' ? c.secondaryBadge : undefined,
-    highlightText: String(c.highlightText ?? (c.menuRuleEffect ? String(c.menuRuleEffect) : '—')),
-    highlightIcon: String(c.highlightIcon ?? 'shield'),
-    highlightTone:
-      c.highlightTone === 'primary' ||
-      c.highlightTone === 'tertiary' ||
-      c.highlightTone === 'danger' ||
-      c.highlightTone === 'neutral'
-        ? c.highlightTone
-        : 'primary',
-    affectedUsers: Number(c.affectedUsers ?? c.userCount ?? 0) || 0,
-    sodiumLimitMg: typeof c.sodiumLimitMg === 'number' ? c.sodiumLimitMg : undefined,
+    name: String(c.name ?? ''),
+    description: typeof c.description === 'string' ? c.description : '',
+    affectedUsers: Number(c.userCount ?? c.affectedUsers ?? 0) || 0,
     active: Boolean(c.active ?? true),
+    version: typeof c.version === 'number' ? c.version : undefined,
   };
 }
 

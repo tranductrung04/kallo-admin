@@ -254,15 +254,9 @@ export interface ChronicConditionItem {
   code: string;
   name: string;
   description: string;
-  badgeText: string;
-  badgeTone: 'danger' | 'secondary' | 'neutral';
-  secondaryBadge?: string;
-  highlightText: string;
-  highlightIcon: string;
-  highlightTone: 'primary' | 'tertiary' | 'danger' | 'neutral';
   affectedUsers: number;
-  sodiumLimitMg?: number;
   active: boolean;
+  version?: number;
 }
 
 export interface NotificationItem {
