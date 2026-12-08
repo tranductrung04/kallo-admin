@@ -707,7 +707,7 @@ export const kalloApi = {
 
   // Chronic Conditions
   listConditions: async () => {
-    const raw = await requestRaw<unknown>('/admin/chronic-conditions?page=0&size=100');
+    const raw = await requestRaw<unknown>('/admin/chronic-conditions?page=0&size=100&includeUsage=true');
     return { items: normalizeListResult<unknown>(raw).map(normalizeChronicConditionItem) };
   },
   createCondition: async (item: Partial<ChronicConditionItem>) => {

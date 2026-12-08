@@ -516,7 +516,7 @@ export const NotificationCampaignDetailDrawer: React.FC<NotificationCampaignDeta
                       fallbackText="K"
                       fallbackClassName="bg-primary text-white text-[9px]"
                     />
-                    KALLO HEALTH • {previewPlatform === 'ios' ? 'iOS' : 'Android'}
+                    KALLO • {previewPlatform === 'ios' ? 'iOS' : 'Android'}
                   </span>
                   <span>{t('notif.now')}</span>
                 </div>

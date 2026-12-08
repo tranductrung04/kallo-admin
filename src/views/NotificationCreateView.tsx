@@ -1326,7 +1326,7 @@ export const NotificationCreateView: React.FC<NotificationCreateViewProps> = ({
                           fallbackText="K"
                           fallbackClassName="bg-primary text-white text-[9px]"
                         />
-                        <span className="text-on-surface">Kallo Health</span>
+                        <span className="text-on-surface">Kallo</span>
                       </span>
                       <span>{t('notifCreate.mockNow')}</span>
                     </div>
