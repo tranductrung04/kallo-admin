@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   ApiError,
   AuthUserProfile,
+  clearAuthTokens,
   DashboardPayload,
   getAuthToken,
+  getRefreshToken,
   kalloApi,
   setAuthToken,
   setOnUnauthorized,
+  setRefreshToken,
   UsersListResponse,
 } from './api/client';
 import { AdminLayout } from './components/AdminLayout';
@@ -315,6 +319,7 @@ export default function App() {
   const navigate = useNavigate();
 
   const [authUser, setAuthUser] = useState<AuthUserProfile | null>(null);
+  const [authChecking, setAuthChecking] = useState<boolean>(() => Boolean(getRefreshToken()));
   const [dashboardData, setDashboardData] = useState<DashboardPayload | null>(null);
   const [users, setUsers] = useState<KalloUser[]>([]);
   const [usersTotal, setUsersTotal] = useState<number>(0);
@@ -397,11 +402,45 @@ export default function App() {
     [notify, t]
   );
 
+  // Restore session on page reload (F5) when a refresh token exists
+  useEffect(() => {
+    const refreshToken = getRefreshToken();
+    if (!refreshToken) {
+      setAuthChecking(false);
+      return;
+    }
+    let cancelled = false;
+    kalloApi
+      .refreshSession()
+      .then((res) => {
+        if (cancelled) return;
+        if (res.user.role !== 'ADMIN') {
+          clearAuthTokens();
+          setAuthUser(null);
+          return;
+        }
+        setAuthUser(res.user);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        clearAuthTokens();
+        setAuthUser(null);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setAuthChecking(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Clear local auth session cleanly on 401 and inform the user
   useEffect(() => {
     setOnUnauthorized(() => {
       const hadToken = Boolean(getAuthToken());
-      setAuthToken(null);
+      clearAuthTokens();
       setAuthUser(null);
       if (hadToken) {
         notify('warning', t('err.sessionExpiredTitle'), t('err.sessionExpired'));
@@ -560,8 +599,9 @@ export default function App() {
   );
 
   const handleLoginSuccess = useCallback(
-    (token: string, user: AuthUserProfile) => {
+    (token: string, user: AuthUserProfile, refreshToken?: string) => {
       setAuthToken(token);
+      setRefreshToken(refreshToken ?? null);
       setAuthUser(user);
       navigate('/dashboard', { replace: true });
     },
@@ -574,7 +614,7 @@ export default function App() {
     } catch {
       // ignore logout error
     }
-    setAuthToken(null);
+    clearAuthTokens();
     setAuthUser(null);
     setUsers([]);
     setFoods([]);
@@ -1043,6 +1083,18 @@ export default function App() {
       onNotify={notify}
     />
   );
+
+  if (authChecking) {
+    return (
+      <>
+        <div className="min-h-screen bg-surface text-on-surface flex flex-col items-center justify-center gap-3">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          <p className="text-xs font-semibold text-on-surface-variant">{t('login.submitting')}</p>
+        </div>
+        <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      </>
+    );
+  }
 
   return (
     <>

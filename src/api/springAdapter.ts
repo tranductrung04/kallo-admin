@@ -190,13 +190,22 @@ export function normalizeAuthUser(rawUser: unknown): AuthUserProfile {
   };
 }
 
-export function normalizeAuthResult(raw: unknown): { token: string; user: AuthUserProfile } {
+export function normalizeAuthResult(raw: unknown): {
+  token: string;
+  refreshToken?: string;
+  user: AuthUserProfile;
+} {
   const payload = unwrapSpringPayload<unknown>(raw);
   const obj = isRecord(payload) ? payload : {};
   const token = String(obj.token ?? obj.accessToken ?? obj.jwt ?? '');
+  const refreshToken =
+    typeof obj.refreshToken === 'string' && obj.refreshToken.trim()
+      ? obj.refreshToken.trim()
+      : undefined;
   const rawUser = obj.user ?? obj.admin ?? obj.profile ?? obj;
   return {
     token,
+    refreshToken,
     user: normalizeAuthUser(rawUser),
   };
 }

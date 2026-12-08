@@ -150,9 +150,15 @@ export function getApiBaseUrl(): string {
   return trimmed;
 }
 
-// Keep auth token in memory only (never in localStorage/sessionStorage)
+// Keep access token in memory; persist refresh token in localStorage for F5 reload recovery
+const REFRESH_TOKEN_STORAGE_KEY = 'kallo_admin_refresh_token';
 let inMemoryAuthToken: string | null = null;
 let unauthorizedHandler: (() => void) | null = null;
+let inFlightRefreshPromise: Promise<{
+  token: string;
+  refreshToken?: string;
+  user: AuthUserProfile;
+}> | null = null;
 
 export function setAuthToken(token: string | null): void {
   inMemoryAuthToken = token;
@@ -162,14 +168,85 @@ export function getAuthToken(): string | null {
   return inMemoryAuthToken;
 }
 
+export function getRefreshToken(): string | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const val = window.localStorage.getItem(REFRESH_TOKEN_STORAGE_KEY);
+    return val && val.trim() ? val.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setRefreshToken(token: string | null): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (token && token.trim()) {
+      window.localStorage.setItem(REFRESH_TOKEN_STORAGE_KEY, token.trim());
+    } else {
+      window.localStorage.removeItem(REFRESH_TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearAuthTokens(): void {
+  inMemoryAuthToken = null;
+  setRefreshToken(null);
+}
+
 export function setOnUnauthorized(handler: (() => void) | null): void {
   unauthorizedHandler = handler;
+}
+
+async function refreshAccessToken(): Promise<{
+  token: string;
+  refreshToken?: string;
+  user: AuthUserProfile;
+}> {
+  if (inFlightRefreshPromise) {
+    return inFlightRefreshPromise;
+  }
+  const refreshToken = getRefreshToken();
+  if (!refreshToken) {
+    throw new ApiError(401, 'Unauthorized');
+  }
+
+  inFlightRefreshPromise = (async () => {
+    try {
+      const raw = await requestRaw<unknown>(
+        '/auth/refresh',
+        { method: 'POST', body: JSON.stringify({ refreshToken }) },
+        { skipAuthRedirect: true, skipRefreshRetry: true }
+      );
+      const res = normalizeAuthResult(raw);
+      if (!res.token) {
+        throw new ApiError(401, 'Unauthorized');
+      }
+      setAuthToken(res.token);
+      setRefreshToken(res.refreshToken ?? refreshToken);
+      return res;
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 400 || err.status === 401 || err.status === 403)) {
+        clearAuthTokens();
+      }
+      throw err;
+    } finally {
+      inFlightRefreshPromise = null;
+    }
+  })();
+
+  return inFlightRefreshPromise;
 }
 
 async function requestRaw<T>(
   path: string,
   options: RequestInit = {},
-  { skipAuthRedirect = false }: { skipAuthRedirect?: boolean } = {}
+  {
+    skipAuthRedirect = false,
+    skipRefreshRetry = false,
+  }: { skipAuthRedirect?: boolean; skipRefreshRetry?: boolean } = {}
 ): Promise<T> {
   const headers = new Headers(options.headers);
   if (options.body && !(options.body instanceof FormData) && !headers.has('Content-Type')) {
@@ -225,7 +302,20 @@ async function requestRaw<T>(
 
   if (!res.ok) {
     const message = extractSpringErrorMessage(data, res.status);
+    if (res.status === 401 && !skipAuthRedirect && !skipRefreshRetry && getRefreshToken()) {
+      try {
+        await refreshAccessToken();
+        return requestRaw<T>(path, options, { skipAuthRedirect, skipRefreshRetry: true });
+      } catch {
+        clearAuthTokens();
+        if (unauthorizedHandler) {
+          unauthorizedHandler();
+        }
+        throw new ApiError(res.status, message);
+      }
+    }
     if (res.status === 401 && !skipAuthRedirect && unauthorizedHandler) {
+      clearAuthTokens();
       unauthorizedHandler();
     }
     throw new ApiError(res.status, message);
@@ -274,7 +364,18 @@ export const kalloApi = {
     );
     return normalizeAuthResult(raw);
   },
-  logout: () => requestRaw<{ ok: boolean }>('/auth/logout', { method: 'POST' }, { skipAuthRedirect: true }),
+  refreshSession: () => refreshAccessToken(),
+  logout: () => {
+    const refreshToken = getRefreshToken();
+    return requestRaw<void>(
+      '/auth/logout',
+      {
+        method: 'POST',
+        body: refreshToken ? JSON.stringify({ refreshToken, allDevices: false }) : undefined,
+      },
+      { skipAuthRedirect: true, skipRefreshRetry: true }
+    );
+  },
   forgotPassword: async (email: string) => {
     const raw = await requestRaw<unknown>(
       '/auth/forgot-password',

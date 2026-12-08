@@ -22,7 +22,7 @@ import { SafeImage } from './SafeImage';
 interface LoginViewProps {
   theme: ThemeMode;
   onToggleTheme: () => void;
-  onLoginSuccess: (token: string, user: AuthUserProfile) => void;
+  onLoginSuccess: (token: string, user: AuthUserProfile, refreshToken?: string) => void;
   onNotify: (type: 'success' | 'error' | 'info' | 'warning', title: string, description?: string) => void;
 }
 
@@ -65,7 +65,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ theme, onToggleTheme, onLo
     try {
       const res = await kalloApi.login({ email: trimmed, password });
       onNotify('success', t('login.successTitle'), t('login.successDesc'));
-      onLoginSuccess(res.token, res.user);
+      onLoginSuccess(res.token, res.user, res.refreshToken);
     } catch (err) {
       setErrorMessage(formatApiError(err));
     } finally {

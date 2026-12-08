@@ -91,6 +91,7 @@ test('normalizeAuthResult supports token, accessToken, and ApiResponse wrappers'
     },
   });
   assert.equal(springRes.token, 'jwt-456');
+  assert.equal(springRes.refreshToken, 'ref-789');
   assert.equal(springRes.user.name, 'Admin');
   assert.equal(springRes.user.email, 'admin@kallo.tech');
   assert.equal(springRes.user.role, 'ADMIN');
