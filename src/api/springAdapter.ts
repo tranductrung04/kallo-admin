@@ -6,6 +6,9 @@ import {
   AdminBadgeRef,
   AdminBadgeStats,
   AdminGameAdjustmentItem,
+  AdminNotificationAudienceEstimate,
+  AdminNotificationAudienceOptions,
+  AdminNotificationTemplate,
   AdminPointsAdjustmentResult,
   AdminPointTransaction,
   AdminStreakAdjustmentResult,
@@ -15,15 +18,20 @@ import {
   BadgeItem,
   BadgeRuleType,
   ChronicConditionItem,
+  DevicePlatform,
   FoodItem,
   FoodSource,
   FoodSubmission,
   GameAdjustmentKind,
   GamificationOverview,
+  GoalType,
   GpsTrackingMode,
   IngredientItem,
   KalloUser,
+  NotificationAudienceFilter,
   NotificationItem,
+  NotificationPageResult,
+  NotificationType,
   PointSource,
   PushCampaignItem,
   PushCampaignStatus,
@@ -33,6 +41,10 @@ import {
   UserStatus,
 } from '../types/kallo';
 import { BADGE_RULE_LABELS, isBadgeRuleType } from '../constants/badgeIcons';
+import {
+  classifyNotificationCategory,
+  resolveNotificationTargetRoute,
+} from '../utils/notificationHelpers';
 
 export interface AuthUserProfile {
   id: string;
@@ -532,72 +544,243 @@ export function normalizeGamificationOverview(raw: unknown): GamificationOvervie
   };
 }
 
+const VALID_PLATFORMS = new Set<DevicePlatform>(['ANDROID', 'IOS']);
+const VALID_GOALS = new Set<GoalType>(['LOSE_WEIGHT', 'MAINTAIN_WEIGHT', 'GAIN_WEIGHT']);
+const VALID_CAMPAIGN_STATUSES = new Set<PushCampaignStatus>([
+  'DRAFT',
+  'SCHEDULED',
+  'PROCESSING',
+  'COMPLETED',
+  'PARTIAL_FAILED',
+  'FAILED',
+  'CANCELLED',
+]);
+const VALID_NOTIFICATION_TYPES = new Set<NotificationType>([
+  'WATER_REMINDER',
+  'MEAL_REMINDER',
+  'CALORIE_OVER',
+  'BADGE_EARNED',
+  'FRIEND_REQUEST',
+  'FRIEND_OVERTAKE',
+  'CHAT_REPLY',
+  'FOOD_SUBMISSION_APPROVED',
+  'FOOD_SUBMISSION_REJECTED',
+  'SYSTEM',
+]);
+
+function normalizeOptionalString(value: unknown): string | undefined {
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
+}
+
+function normalizeStringRecord(raw: unknown): Record<string, string> {
+  if (!isRecord(raw)) return {};
+  const result: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (v !== null && v !== undefined) {
+      result[k] = String(v);
+    }
+  }
+  return result;
+}
+
+export function normalizeNotificationAudienceFilter(raw: unknown): NotificationAudienceFilter {
+  const obj = isRecord(raw) ? raw : {};
+  const platforms = Array.isArray(obj.platforms)
+    ? obj.platforms
+        .map((p) => String(p ?? '').trim().toUpperCase())
+        .filter((p): p is DevicePlatform => VALID_PLATFORMS.has(p as DevicePlatform))
+    : [];
+  const appVersions = Array.isArray(obj.appVersions)
+    ? obj.appVersions
+        .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+        .map((v) => v.trim())
+    : [];
+  const goals = Array.isArray(obj.goals)
+    ? obj.goals
+        .map((g) => String(g ?? '').trim().toUpperCase())
+        .filter((g): g is GoalType => VALID_GOALS.has(g as GoalType))
+    : [];
+  const rawScope = String(obj.scope ?? '').trim().toUpperCase();
+  const isAll = platforms.length === 0 && appVersions.length === 0 && goals.length === 0;
+  const scope: 'ALL' | 'SEGMENT' =
+    rawScope === 'ALL' || rawScope === 'SEGMENT' ? rawScope : isAll ? 'ALL' : 'SEGMENT';
+
+  return {
+    scope,
+    platforms,
+    appVersions,
+    goals,
+  };
+}
+
+export function normalizeNotificationAudienceOptions(
+  raw: unknown
+): AdminNotificationAudienceOptions {
+  const payload = unwrapSpringPayload<unknown>(raw);
+  const obj = isRecord(payload) ? payload : {};
+  const platforms: DevicePlatform[] = Array.isArray(obj.platforms)
+    ? obj.platforms
+        .map((p) => String(p ?? '').trim().toUpperCase())
+        .filter((p): p is DevicePlatform => VALID_PLATFORMS.has(p as DevicePlatform))
+    : ['ANDROID', 'IOS'];
+  const appVersions = Array.isArray(obj.appVersions)
+    ? obj.appVersions
+        .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+        .map((v) => v.trim())
+    : [];
+  const goals: GoalType[] = Array.isArray(obj.goals)
+    ? obj.goals
+        .map((g) => String(g ?? '').trim().toUpperCase())
+        .filter((g): g is GoalType => VALID_GOALS.has(g as GoalType))
+    : ['LOSE_WEIGHT', 'MAINTAIN_WEIGHT', 'GAIN_WEIGHT'];
+
+  return {
+    platforms: platforms.length > 0 ? platforms : ['ANDROID', 'IOS'],
+    appVersions,
+    goals: goals.length > 0 ? goals : ['LOSE_WEIGHT', 'MAINTAIN_WEIGHT', 'GAIN_WEIGHT'],
+    broadcastEnabled: Boolean(obj.broadcastEnabled ?? false),
+    largeAudienceConfirmationThreshold: Math.max(
+      1,
+      toNonNegativeInt(obj.largeAudienceConfirmationThreshold) || 500
+    ),
+  };
+}
+
+export function normalizeNotificationAudienceEstimate(
+  raw: unknown
+): AdminNotificationAudienceEstimate {
+  const payload = unwrapSpringPayload<unknown>(raw);
+  const obj = isRecord(payload) ? payload : {};
+  const rawByPlatform = isRecord(obj.byPlatform) ? obj.byPlatform : {};
+  const rawByGoal = isRecord(obj.byGoal) ? obj.byGoal : {};
+
+  return {
+    estimatedUsers: toNonNegativeInt(obj.estimatedUsers),
+    estimatedPushDevices: toNonNegativeInt(obj.estimatedPushDevices),
+    requiresConfirmation: Boolean(obj.requiresConfirmation),
+    byPlatform: {
+      ANDROID: toNonNegativeInt(rawByPlatform.ANDROID),
+      IOS: toNonNegativeInt(rawByPlatform.IOS),
+    },
+    byGoal: {
+      LOSE_WEIGHT: toNonNegativeInt(rawByGoal.LOSE_WEIGHT),
+      MAINTAIN_WEIGHT: toNonNegativeInt(rawByGoal.MAINTAIN_WEIGHT),
+      GAIN_WEIGHT: toNonNegativeInt(rawByGoal.GAIN_WEIGHT),
+    },
+  };
+}
+
 export function normalizePushCampaignItem(raw: unknown): PushCampaignItem {
   const p = isRecord(raw) ? raw : {};
-  const rawStatus = String(p.status ?? 'DRAFT').toUpperCase();
-  const status: PushCampaignStatus =
-    rawStatus === 'SENT' || rawStatus === 'COMPLETED'
-      ? 'sent'
-      : rawStatus === 'SCHEDULED'
-        ? 'scheduled'
-        : rawStatus === 'FAILED'
-          ? 'failed'
-          : 'draft';
-  const recipientsCount = Number(p.recipientsCount ?? p.targetedUsers ?? p.estimatedUsers ?? 0) || 0;
-  const readCount = Number(p.liveReadCount ?? 0) || 0;
-  const readRate =
-    typeof p.readRate === 'number'
-      ? p.readRate
-      : recipientsCount > 0 && readCount > 0
-        ? Math.round((readCount / recipientsCount) * 100)
-        : null;
+  const rawStatus = String(p.status ?? 'DRAFT').trim().toUpperCase();
+  const status: PushCampaignStatus = VALID_CAMPAIGN_STATUSES.has(rawStatus as PushCampaignStatus)
+    ? (rawStatus as PushCampaignStatus)
+    : 'DRAFT';
+
+  const toNullableCount = (val: unknown): number | null => {
+    if (val === null || val === undefined) return null;
+    const num = Number(val);
+    return Number.isFinite(num) && num >= 0 ? Math.trunc(num) : null;
+  };
 
   return {
     id: String(p.id ?? ''),
-    title: String(p.title ?? p.titleVi ?? p.titleEn ?? p.name ?? ''),
-    body: String(p.body ?? p.bodyVi ?? p.bodyEn ?? ''),
-    audienceLabel: String(p.audienceLabel ?? 'Tất cả người dùng'),
-    audienceKey:
-      p.audienceKey === 'all' ||
-      p.audienceKey === 'vip' ||
-      p.audienceKey === 'diabetes' ||
-      p.audienceKey === 'bp' ||
-      p.audienceKey === 'inactive' ||
-      p.audienceKey === 'custom'
-        ? p.audienceKey
-        : 'all',
-    audienceBadgeCls: String(p.audienceBadgeCls ?? 'bg-surface-container text-on-surface-variant'),
-    timeDisplay: formatDateShort(p.timeDisplay ?? p.scheduledAt ?? p.completedAt ?? p.createdAt),
-    timeSubtext: String(p.timeSubtext ?? ''),
-    recipientsCount,
-    recipientsSubtext: String(p.recipientsSubtext ?? ''),
-    readRate,
-    readCountText: typeof p.readCountText === 'string' ? p.readCountText : undefined,
+    clientRequestId: String(p.clientRequestId ?? ''),
+    templateId: normalizeOptionalString(p.templateId),
+    name: String(p.name ?? ''),
     status,
-    icon: String(p.icon ?? 'bell'),
-    iconBg: String(p.iconBg ?? 'bg-primary-fixed'),
-    iconColor: String(p.iconColor ?? 'text-primary'),
-    deepLink: String(p.deepLink ?? ''),
-    bannerImage: typeof p.bannerImage === 'string' ? p.bannerImage : undefined,
+    audienceFilter: normalizeNotificationAudienceFilter(p.audienceFilter),
+    variables: normalizeStringRecord(p.variables),
+    titleVi: String(p.titleVi ?? ''),
+    bodyVi: String(p.bodyVi ?? ''),
+    titleEn: normalizeOptionalString(p.titleEn),
+    bodyEn: normalizeOptionalString(p.bodyEn),
+    pushTitleVi: normalizeOptionalString(p.pushTitleVi),
+    pushBodyVi: normalizeOptionalString(p.pushBodyVi),
+    pushTitleEn: normalizeOptionalString(p.pushTitleEn),
+    pushBodyEn: normalizeOptionalString(p.pushBodyEn),
+    deepLink: normalizeOptionalString(p.deepLink),
+    scheduledAt: normalizeOptionalString(p.scheduledAt),
+    startedAt: normalizeOptionalString(p.startedAt),
+    completedAt: normalizeOptionalString(p.completedAt),
+    cancelledAt: normalizeOptionalString(p.cancelledAt),
+    cancelReason: normalizeOptionalString(p.cancelReason),
+    reason: normalizeOptionalString(p.reason),
+    estimatedUsers: toNonNegativeInt(p.estimatedUsers),
+    targetedUsers: toNonNegativeInt(p.targetedUsers),
+    deliveredInApp: toNonNegativeInt(p.deliveredInApp),
+    pushDispatched: toNonNegativeInt(p.pushDispatched),
+    suppressedCount: toNonNegativeInt(p.suppressedCount),
+    duplicateCount: toNonNegativeInt(p.duplicateCount),
+    failedCount: toNonNegativeInt(p.failedCount),
+    failureSummary: normalizeOptionalString(p.failureSummary),
+    livePushedCount: toNullableCount(p.livePushedCount),
+    liveReadCount: toNullableCount(p.liveReadCount),
+    liveDeletedCount: toNullableCount(p.liveDeletedCount),
+    replayed: Boolean(p.replayed),
+    version: typeof p.version === 'number' && Number.isFinite(p.version) ? Math.trunc(p.version) : 0,
+    createdBy: normalizeOptionalString(p.createdBy),
+    updatedBy: normalizeOptionalString(p.updatedBy),
+    cancelledBy: normalizeOptionalString(p.cancelledBy),
+    createdAt: typeof p.createdAt === 'string' ? p.createdAt : '',
+    updatedAt: typeof p.updatedAt === 'string' ? p.updatedAt : '',
+  };
+}
+
+export function normalizeAdminNotificationTemplate(raw: unknown): AdminNotificationTemplate {
+  const t = isRecord(raw) ? raw : {};
+  return {
+    id: String(t.id ?? ''),
+    code: String(t.code ?? ''),
+    name: String(t.name ?? ''),
+    description: normalizeOptionalString(t.description),
+    titleVi: String(t.titleVi ?? ''),
+    bodyVi: String(t.bodyVi ?? ''),
+    titleEn: normalizeOptionalString(t.titleEn),
+    bodyEn: normalizeOptionalString(t.bodyEn),
+    pushTitleVi: normalizeOptionalString(t.pushTitleVi),
+    pushBodyVi: normalizeOptionalString(t.pushBodyVi),
+    pushTitleEn: normalizeOptionalString(t.pushTitleEn),
+    pushBodyEn: normalizeOptionalString(t.pushBodyEn),
+    deepLink: normalizeOptionalString(t.deepLink),
+    active: Boolean(t.active ?? true),
+    version: typeof t.version === 'number' && Number.isFinite(t.version) ? Math.trunc(t.version) : 0,
+    createdBy: normalizeOptionalString(t.createdBy),
+    updatedBy: normalizeOptionalString(t.updatedBy),
+    createdAt: typeof t.createdAt === 'string' ? t.createdAt : '',
+    updatedAt: typeof t.updatedAt === 'string' ? t.updatedAt : '',
   };
 }
 
 export function normalizeNotificationItem(raw: unknown): NotificationItem {
   const n = isRecord(raw) ? raw : {};
+  const rawType = String(n.type ?? 'SYSTEM').trim().toUpperCase();
+  const type: NotificationType = VALID_NOTIFICATION_TYPES.has(rawType as NotificationType)
+    ? (rawType as NotificationType)
+    : 'SYSTEM';
+  const data = isRecord(n.data) ? n.data : undefined;
+
   return {
     id: String(n.id ?? ''),
+    type,
     title: String(n.title ?? ''),
-    message: String(n.message ?? n.body ?? ''),
-    category:
-      n.category === 'moderation' ||
-      n.category === 'security' ||
-      n.category === 'system' ||
-      n.category === 'gamification'
-        ? n.category
-        : 'system',
-    timeAgo: String(n.timeAgo ?? formatDateShort(n.createdAt)),
+    message: String(n.body ?? n.message ?? ''),
+    data,
     read: Boolean(n.read ?? n.isRead ?? false),
-    targetRoute: typeof n.targetRoute === 'string' ? (n.targetRoute as NotificationItem['targetRoute']) : undefined,
+    createdAt: typeof n.createdAt === 'string' ? n.createdAt : '',
+    category: classifyNotificationCategory(type),
+    targetRoute: resolveNotificationTargetRoute(type, data),
+  };
+}
+
+export function normalizeNotificationPage(raw: unknown): NotificationPageResult {
+  const payload = unwrapSpringPayload<unknown>(raw);
+  const obj = isRecord(payload) ? payload : {};
+  const rawItems = Array.isArray(obj.items) ? obj.items : [];
+  return {
+    items: rawItems.map(normalizeNotificationItem),
+    nextCursor: typeof obj.nextCursor === 'string' && obj.nextCursor ? obj.nextCursor : null,
+    unreadCount: toNonNegativeInt(obj.unreadCount),
   };
 }
 

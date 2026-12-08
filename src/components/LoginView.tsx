@@ -182,7 +182,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ theme, onToggleTheme, onLo
                     setEmail(e.target.value);
                     if (errorMessage) setErrorMessage(null);
                   }}
-                  placeholder="admin@kallo.vn"
+                  placeholder="admin@example.com"
                   className="w-full h-11 pl-10 pr-3.5 bg-surface hover:bg-surface-container-low focus:bg-surface-container-low text-on-surface text-sm rounded-xl border border-outline-variant/60 focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all outline-none"
                 />
               </div>

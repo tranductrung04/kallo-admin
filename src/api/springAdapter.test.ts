@@ -7,6 +7,7 @@ import {
   normalizeAdminBadgeRecipient,
   normalizeAdminBadgeStats,
   normalizeAdminGameAdjustment,
+  normalizeAdminNotificationTemplate,
   normalizeAdminPointsAdjustmentResult,
   normalizeAdminPointTransaction,
   normalizeAdminStreakAdjustmentResult,
@@ -17,7 +18,12 @@ import {
   normalizeEntityResult,
   normalizeGamificationOverview,
   normalizeListResult,
+  normalizeNotificationAudienceEstimate,
+  normalizeNotificationAudienceOptions,
+  normalizeNotificationItem,
+  normalizeNotificationPage,
   normalizePagedResult,
+  normalizePushCampaignItem,
   unwrapSpringPayload,
 } from './springAdapter';
 import {
@@ -412,4 +418,143 @@ test('normalizeChronicConditionItem maps only DB fields without fabricated UI de
   assert.equal(minimal.affectedUsers, 0);
   assert.equal(minimal.active, false);
   assert.equal(minimal.version, undefined);
+});
+
+test('normalizePushCampaignItem maps AdminNotificationCampaignResponse accurately without fabricated fields', () => {
+  const listItem = normalizePushCampaignItem({
+    id: 'cmp-1',
+    clientRequestId: 'req-1',
+    templateId: 'tpl-1',
+    name: 'Nhắc bữa tối',
+    status: 'PARTIAL_FAILED',
+    audienceFilter: {
+      scope: 'SEGMENT',
+      platforms: ['IOS'],
+      appVersions: ['2.6.0'],
+      goals: ['LOSE_WEIGHT'],
+    },
+    variables: { offer: '30%' },
+    titleVi: 'Ghi nhận bữa tối',
+    bodyVi: 'Đừng quên chụp ảnh món ăn',
+    deepLink: 'app://ai-camera',
+    estimatedUsers: 120,
+    targetedUsers: 118,
+    deliveredInApp: 115,
+    pushDispatched: 90,
+    suppressedCount: 3,
+    duplicateCount: 0,
+    failedCount: 2,
+    livePushedCount: null,
+    liveReadCount: null,
+    liveDeletedCount: null,
+    replayed: false,
+    version: 3,
+    createdAt: '2026-12-08T10:00:00Z',
+    updatedAt: '2026-12-08T10:05:00Z',
+  });
+
+  assert.equal(listItem.status, 'PARTIAL_FAILED');
+  assert.equal(listItem.audienceFilter.scope, 'SEGMENT');
+  assert.deepEqual(listItem.audienceFilter.platforms, ['IOS']);
+  assert.deepEqual(listItem.audienceFilter.goals, ['LOSE_WEIGHT']);
+  assert.deepEqual(listItem.variables, { offer: '30%' });
+  assert.equal(listItem.livePushedCount, null);
+  assert.equal(listItem.liveReadCount, null);
+  assert.equal(listItem.version, 3);
+  assert.equal('audienceLabel' in (listItem as unknown as Record<string, unknown>), false);
+
+  const detailItem = normalizePushCampaignItem({
+    id: 'cmp-2',
+    name: 'Hoàn tất',
+    status: 'COMPLETED',
+    audienceFilter: {},
+    titleVi: 'Tiêu đề',
+    bodyVi: 'Nội dung',
+    livePushedCount: 80,
+    liveReadCount: 42,
+    liveDeletedCount: 4,
+    version: 1,
+  });
+  assert.equal(detailItem.audienceFilter.scope, 'ALL');
+  assert.equal(detailItem.livePushedCount, 80);
+  assert.equal(detailItem.liveReadCount, 42);
+  assert.equal(detailItem.liveDeletedCount, 4);
+});
+
+test('normalizeAdminNotificationTemplate, audience options, and estimate parse backend payloads', () => {
+  const tpl = normalizeAdminNotificationTemplate({
+    id: 'tpl-1',
+    code: 'DINNER_AI',
+    name: 'Nhắc bữa tối',
+    titleVi: 'Xin chào {{displayName}}',
+    bodyVi: 'Ghi nhật ký cùng Kallo',
+    active: true,
+    version: 2,
+    createdAt: '2026-12-08T08:00:00Z',
+    updatedAt: '2026-12-08T09:00:00Z',
+  });
+  assert.equal(tpl.code, 'DINNER_AI');
+  assert.equal(tpl.version, 2);
+  assert.equal(tpl.active, true);
+
+  const opts = normalizeNotificationAudienceOptions({
+    success: true,
+    data: {
+      platforms: ['ANDROID', 'IOS'],
+      appVersions: ['2.5.0', '2.6.0'],
+      goals: ['LOSE_WEIGHT', 'MAINTAIN_WEIGHT', 'GAIN_WEIGHT'],
+      broadcastEnabled: true,
+      largeAudienceConfirmationThreshold: 500,
+    },
+  });
+  assert.equal(opts.broadcastEnabled, true);
+  assert.equal(opts.largeAudienceConfirmationThreshold, 500);
+  assert.deepEqual(opts.appVersions, ['2.5.0', '2.6.0']);
+
+  const estimate = normalizeNotificationAudienceEstimate({
+    success: true,
+    data: {
+      estimatedUsers: 650,
+      estimatedPushDevices: 820,
+      requiresConfirmation: true,
+      byPlatform: { ANDROID: 500, IOS: 320 },
+      byGoal: { LOSE_WEIGHT: 400 },
+    },
+  });
+  assert.equal(estimate.estimatedUsers, 650);
+  assert.equal(estimate.requiresConfirmation, true);
+  assert.equal(estimate.byPlatform.IOS, 320);
+  assert.equal(estimate.byGoal.GAIN_WEIGHT, 0);
+});
+
+test('normalizeNotificationItem and normalizeNotificationPage map NotificationPageResponse', () => {
+  const page = normalizeNotificationPage({
+    success: true,
+    data: {
+      items: [
+        {
+          id: 'notif-1',
+          type: 'FOOD_SUBMISSION_APPROVED',
+          title: 'Món ăn mới cần kiểm tra',
+          body: 'Người dùng vừa gửi Phở gà',
+          data: { submissionId: 'sub-1' },
+          read: false,
+          createdAt: '2026-12-08T11:30:00Z',
+        },
+      ],
+      nextCursor: 'Y3Vyc29yLTE',
+      unreadCount: 3,
+    },
+  });
+
+  assert.equal(page.unreadCount, 3);
+  assert.equal(page.nextCursor, 'Y3Vyc29yLTE');
+  assert.equal(page.items.length, 1);
+  assert.equal(page.items[0].message, 'Người dùng vừa gửi Phở gà');
+  assert.equal(page.items[0].category, 'moderation');
+  assert.equal(page.items[0].targetRoute, 'food-review');
+
+  const fallback = normalizeNotificationItem({ id: 'n2', type: 'UNKNOWN', title: 'Hi', body: 'Test' });
+  assert.equal(fallback.type, 'SYSTEM');
+  assert.equal(fallback.category, 'system');
 });

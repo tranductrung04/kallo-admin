@@ -37,6 +37,10 @@ export function getSubmissionApprovePath(submissionId: string): string {
   return `/foods/review/${encodeURIComponent(normalizeEntityId(submissionId))}/approve`;
 }
 
+export function getNotificationCampaignEditPath(campaignId: string): string {
+  return `/notifications/${encodeURIComponent(campaignId.trim())}/edit`;
+}
+
 export function resolveRouteIdFromPathname(pathname: string): RouteId {
   const clean = pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
 
@@ -56,6 +60,7 @@ export function resolveRouteIdFromPathname(pathname: string): RouteId {
   if (clean === '/badges') return 'badges';
   if (clean === '/notifications') return 'notifications';
   if (clean === '/notifications/create' || clean === '/notifications/new') return 'notification-create';
+  if (/^\/notifications\/[^/]+\/edit$/i.test(clean)) return 'notification-create';
 
   return 'dashboard';
 }

@@ -259,37 +259,227 @@ export interface ChronicConditionItem {
   version?: number;
 }
 
+export type DevicePlatform = 'ANDROID' | 'IOS';
+export type GoalType = 'LOSE_WEIGHT' | 'MAINTAIN_WEIGHT' | 'GAIN_WEIGHT';
+export type CampaignSendMode = 'DRAFT' | 'SEND_NOW' | 'SCHEDULE';
+
+export type PushCampaignStatus =
+  | 'DRAFT'
+  | 'SCHEDULED'
+  | 'PROCESSING'
+  | 'COMPLETED'
+  | 'PARTIAL_FAILED'
+  | 'FAILED'
+  | 'CANCELLED';
+
+export type NotificationType =
+  | 'WATER_REMINDER'
+  | 'MEAL_REMINDER'
+  | 'CALORIE_OVER'
+  | 'BADGE_EARNED'
+  | 'FRIEND_REQUEST'
+  | 'FRIEND_OVERTAKE'
+  | 'CHAT_REPLY'
+  | 'FOOD_SUBMISSION_APPROVED'
+  | 'FOOD_SUBMISSION_REJECTED'
+  | 'SYSTEM';
+
 export interface NotificationItem {
   id: string;
+  type: NotificationType;
   title: string;
   message: string;
-  category: 'moderation' | 'security' | 'system' | 'gamification';
-  timeAgo: string;
+  data?: Record<string, unknown>;
   read: boolean;
+  createdAt: string;
+  category: 'moderation' | 'security' | 'system' | 'gamification' | 'reminder' | 'alert';
   targetRoute?: RouteId;
 }
 
-export type PushCampaignStatus = 'sent' | 'scheduled' | 'failed' | 'draft';
+export interface NotificationPageResult {
+  items: NotificationItem[];
+  nextCursor: string | null;
+  unreadCount: number;
+}
+
+export interface NotificationAudienceFilter {
+  scope?: 'ALL' | 'SEGMENT';
+  platforms: DevicePlatform[];
+  appVersions: string[];
+  goals: GoalType[];
+}
+
+export interface AdminNotificationAudienceOptions {
+  platforms: DevicePlatform[];
+  appVersions: string[];
+  goals: GoalType[];
+  broadcastEnabled: boolean;
+  largeAudienceConfirmationThreshold: number;
+}
+
+export interface AdminNotificationAudienceEstimate {
+  estimatedUsers: number;
+  estimatedPushDevices: number;
+  requiresConfirmation: boolean;
+  byPlatform: Record<DevicePlatform, number>;
+  byGoal: Record<GoalType, number>;
+}
 
 export interface PushCampaignItem {
   id: string;
-  title: string;
-  body: string;
-  audienceLabel: string;
-  audienceKey: 'all' | 'vip' | 'diabetes' | 'bp' | 'inactive' | 'custom';
-  audienceBadgeCls: string;
-  timeDisplay: string;
-  timeSubtext: string;
-  recipientsCount: number;
-  recipientsSubtext: string;
-  readRate: number | null;
-  readCountText?: string;
+  clientRequestId: string;
+  templateId?: string;
+  name: string;
   status: PushCampaignStatus;
-  icon: string;
-  iconBg: string;
-  iconColor: string;
-  deepLink: string;
-  bannerImage?: string;
+  audienceFilter: NotificationAudienceFilter;
+  variables: Record<string, string>;
+  titleVi: string;
+  bodyVi: string;
+  titleEn?: string;
+  bodyEn?: string;
+  pushTitleVi?: string;
+  pushBodyVi?: string;
+  pushTitleEn?: string;
+  pushBodyEn?: string;
+  deepLink?: string;
+  scheduledAt?: string;
+  startedAt?: string;
+  completedAt?: string;
+  cancelledAt?: string;
+  cancelReason?: string;
+  reason?: string;
+  estimatedUsers: number;
+  targetedUsers: number;
+  deliveredInApp: number;
+  pushDispatched: number;
+  suppressedCount: number;
+  duplicateCount: number;
+  failedCount: number;
+  failureSummary?: string;
+  livePushedCount: number | null;
+  liveReadCount: number | null;
+  liveDeletedCount: number | null;
+  replayed: boolean;
+  version: number;
+  createdBy?: string;
+  updatedBy?: string;
+  cancelledBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type AdminNotificationCampaign = PushCampaignItem;
+
+export interface AdminNotificationTemplate {
+  id: string;
+  code: string;
+  name: string;
+  description?: string;
+  titleVi: string;
+  bodyVi: string;
+  titleEn?: string;
+  bodyEn?: string;
+  pushTitleVi?: string;
+  pushBodyVi?: string;
+  pushTitleEn?: string;
+  pushBodyEn?: string;
+  deepLink?: string;
+  active: boolean;
+  version: number;
+  createdBy?: string;
+  updatedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateCampaignPayload {
+  clientRequestId: string;
+  name: string;
+  mode: CampaignSendMode;
+  templateId?: string;
+  variables?: Record<string, string>;
+  audience?: NotificationAudienceFilter;
+  titleVi?: string;
+  bodyVi?: string;
+  titleEn?: string;
+  bodyEn?: string;
+  pushTitleVi?: string;
+  pushBodyVi?: string;
+  pushTitleEn?: string;
+  pushBodyEn?: string;
+  deepLink?: string;
+  scheduledAt?: string;
+  confirmLargeAudience?: boolean;
+  reason?: string;
+}
+
+export interface UpdateCampaignPayload {
+  version: number;
+  name: string;
+  templateId?: string;
+  variables?: Record<string, string>;
+  audience?: NotificationAudienceFilter;
+  titleVi?: string;
+  bodyVi?: string;
+  titleEn?: string;
+  bodyEn?: string;
+  pushTitleVi?: string;
+  pushBodyVi?: string;
+  pushTitleEn?: string;
+  pushBodyEn?: string;
+  deepLink?: string;
+  scheduledAt?: string;
+  reason?: string;
+}
+
+export interface ScheduleCampaignPayload {
+  version: number;
+  scheduledAt: string;
+  reason: string;
+}
+
+export interface SendCampaignPayload {
+  version: number;
+  confirmLargeAudience?: boolean;
+  reason: string;
+}
+
+export interface VersionedReasonPayload {
+  version: number;
+  reason: string;
+}
+
+export interface CreateTemplatePayload {
+  code: string;
+  name: string;
+  description?: string;
+  titleVi: string;
+  bodyVi: string;
+  titleEn?: string;
+  bodyEn?: string;
+  pushTitleVi?: string;
+  pushBodyVi?: string;
+  pushTitleEn?: string;
+  pushBodyEn?: string;
+  deepLink?: string;
+  active: boolean;
+}
+
+export interface UpdateTemplatePayload {
+  version: number;
+  name: string;
+  description?: string;
+  titleVi: string;
+  bodyVi: string;
+  titleEn?: string;
+  bodyEn?: string;
+  pushTitleVi?: string;
+  pushBodyVi?: string;
+  pushTitleEn?: string;
+  pushBodyEn?: string;
+  deepLink?: string;
+  active: boolean;
+  reason?: string;
 }
 
 export interface AdminAuditLogItem {

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   getFoodEditPath,
+  getNotificationCampaignEditPath,
   getPathForRoute,
   getSubmissionApprovePath,
   getUserDetailPath,
@@ -46,6 +47,10 @@ test('dynamic entity path builders omit raw hash fragments', () => {
   assert.equal(getUserDetailPath('#KAL-4318'), '/users/KAL-4318');
   assert.equal(getFoodEditPath('#FOD-1001'), '/foods/FOD-1001/edit');
   assert.equal(getSubmissionApprovePath('#SUB-4092'), '/foods/review/SUB-4092/approve');
+  assert.equal(
+    getNotificationCampaignEditPath('123e4567-e89b-12d3-a456-426614174000'),
+    '/notifications/123e4567-e89b-12d3-a456-426614174000/edit'
+  );
 });
 
 test('resolveRouteIdFromPathname resolves static, dynamic, trailing-slash, and unknown routes', () => {
@@ -72,5 +77,9 @@ test('resolveRouteIdFromPathname resolves static, dynamic, trailing-slash, and u
   assert.equal(resolveRouteIdFromPathname('/notifications'), 'notifications');
   assert.equal(resolveRouteIdFromPathname('/notifications/create'), 'notification-create');
   assert.equal(resolveRouteIdFromPathname('/notifications/new'), 'notification-create');
+  assert.equal(
+    resolveRouteIdFromPathname('/notifications/123e4567-e89b-12d3-a456-426614174000/edit'),
+    'notification-create'
+  );
   assert.equal(resolveRouteIdFromPathname('/unknown/page'), 'dashboard');
 });

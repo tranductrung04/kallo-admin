@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   Bell,
   ChevronDown,
@@ -20,6 +20,7 @@ import { translateDomainLabel } from '../utils/i18n';
 import { formatShortId } from '../utils/formatId';
 import { getPathForRoute } from '../utils/routes';
 import { ThemeMode } from '../utils/theme';
+import { AdminNotificationBell } from './AdminNotificationBell';
 import { AppIcon } from './AppIcon';
 import { LanguageToggle } from './LanguageToggle';
 import { SafeImage } from './SafeImage';
@@ -31,8 +32,18 @@ interface AdminLayoutProps {
   onEditFood: (foodId: string) => void;
   pendingReviewCount: number;
   notifications: NotificationItem[];
+  unreadNotificationCount: number;
+  notificationsNextCursor: string | null;
+  notificationsLoading: boolean;
+  notificationsLoadingMore: boolean;
+  notificationsUnreadOnly: boolean;
+  onOpenNotifications: () => void;
+  onRefreshNotifications: () => void;
+  onToggleNotificationsUnreadOnly: (unreadOnly: boolean) => void;
+  onLoadMoreNotifications: () => void;
   onMarkAllRead: () => void;
   onMarkRead: (id: string) => void;
+  onDeleteNotification: (id: string) => void;
   users: KalloUser[];
   foods: FoodItem[];
   ingredients: IngredientItem[];
@@ -59,8 +70,18 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   onEditFood,
   pendingReviewCount,
   notifications,
+  unreadNotificationCount,
+  notificationsNextCursor,
+  notificationsLoading,
+  notificationsLoadingMore,
+  notificationsUnreadOnly,
+  onOpenNotifications,
+  onRefreshNotifications,
+  onToggleNotificationsUnreadOnly,
+  onLoadMoreNotifications,
   onMarkAllRead,
   onMarkRead,
+  onDeleteNotification,
   users,
   foods,
   ingredients,
@@ -72,6 +93,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   children,
 }) => {
   const { lang, t } = useI18n();
+  const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try {
@@ -119,8 +141,6 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     if (parts.length >= 2) return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
     return adminName.slice(0, 2).toUpperCase() || 'AD';
   }, [adminName]);
-
-  const unreadCount = useMemo(() => notifications.filter((n) => !n.read).length, [notifications]);
 
   const navGroups: { title?: string; items: NavItemConfig[] }[] = [
     {
@@ -203,12 +223,16 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         return [
           { label: t('breadcrumb.system'), route: 'dashboard' },
           { label: t('nav.notifications'), route: 'notifications' },
-          { label: t('breadcrumb.notificationCreate') },
+          {
+            label: /\/edit$/i.test(location.pathname)
+              ? t('breadcrumb.notificationEdit')
+              : t('breadcrumb.notificationCreate'),
+          },
         ];
       default:
         return [{ label: t('brand.title') }];
     }
-  }, [activeRoute, t]);
+  }, [activeRoute, location.pathname, t]);
 
   const quickResults = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -355,28 +379,6 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
             <Bell className="w-5 h-5 shrink-0" />
             {!collapsed && <span>{t('nav.notifications')}</span>}
           </span>
-          {unreadCount > 0 &&
-            (collapsed ? (
-              <span
-                className={`absolute top-1 right-1.5 min-w-[16px] h-[16px] px-1 rounded-full text-[9px] font-bold flex items-center justify-center tabular-nums ${
-                  activeRoute === 'notifications' || activeRoute === 'notification-create'
-                    ? 'bg-white text-[#6232c6]'
-                    : 'bg-error text-white'
-                }`}
-              >
-                {unreadCount}
-              </span>
-            ) : (
-              <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
-                  activeRoute === 'notifications' || activeRoute === 'notification-create'
-                    ? 'bg-white/20 text-white'
-                    : 'bg-error text-white'
-                }`}
-              >
-                {unreadCount}
-              </span>
-            ))}
         </Link>
       </div>
     </div>
@@ -584,6 +586,24 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
               <ClipboardCheck className="w-4 h-4" />
               <span className="tabular-nums">{t('header.pendingReview', { count: pendingReviewCount })}</span>
             </button>
+
+            {/* Admin Notification Bell */}
+            <AdminNotificationBell
+              notifications={notifications}
+              unreadCount={unreadNotificationCount}
+              nextCursor={notificationsNextCursor}
+              loading={notificationsLoading}
+              loadingMore={notificationsLoadingMore}
+              unreadOnly={notificationsUnreadOnly}
+              onOpen={onOpenNotifications}
+              onRefresh={onRefreshNotifications}
+              onFilterChange={onToggleNotificationsUnreadOnly}
+              onLoadMore={onLoadMoreNotifications}
+              onMarkRead={onMarkRead}
+              onMarkAllRead={onMarkAllRead}
+              onDelete={onDeleteNotification}
+              onNavigate={onNavigate}
+            />
 
             {/* Admin Profile & Logout */}
             <div className="relative" ref={adminMenuRef}>

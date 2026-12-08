@@ -17,7 +17,10 @@ import { useI18n } from './contexts/LanguageContext';
 import { formatDisplayError } from './utils/errorMessage';
 import {
   ActivityTypeItem,
+  AdminNotificationAudienceOptions,
+  AdminNotificationTemplate,
   BadgeItem,
+  CampaignSendMode,
   ChronicConditionItem,
   FoodItem,
   FoodSubmission,
@@ -32,12 +35,14 @@ import {
 import {
   buildFoodDraftFromSubmission,
   getFoodEditPath,
+  getNotificationCampaignEditPath,
   getPathForRoute,
   getSubmissionApprovePath,
   getUserDetailPath,
   normalizeEntityId,
   resolveRouteIdFromPathname,
 } from './utils/routes';
+import { formatDateTimeVn } from './utils/notificationHelpers';
 import {
   applyThemeToDocument,
   getNextTheme,
@@ -229,6 +234,81 @@ function SubmissionApproveRoute({
   );
 }
 
+interface NotificationCampaignEditRouteProps {
+  audienceOptions: AdminNotificationAudienceOptions | null;
+  templates: AdminNotificationTemplate[];
+  onBack: () => void;
+  onSaved: (campaign: PushCampaignItem, mode: CampaignSendMode | 'UPDATE') => void;
+  onNotify: (type: ToastMessage['type'], title: string, description?: string) => void;
+}
+
+function NotificationCampaignEditRoute({
+  audienceOptions,
+  templates,
+  onBack,
+  onSaved,
+  onNotify,
+}: NotificationCampaignEditRouteProps) {
+  const { campaignId } = useParams<{ campaignId: string }>();
+  const [campaign, setCampaign] = useState<PushCampaignItem | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!campaignId) {
+      setNotFound(true);
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setNotFound(false);
+    kalloApi
+      .getCampaign(campaignId)
+      .then((res) => {
+        if (cancelled) return;
+        const item = res.item;
+        if (item.status !== 'DRAFT' && item.status !== 'SCHEDULED') {
+          setNotFound(true);
+        } else {
+          setCampaign(item);
+        }
+        setLoading(false);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setNotFound(true);
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [campaignId]);
+
+  if (loading) {
+    return (
+      <div className="p-8 text-center text-sm font-semibold text-on-surface-variant">
+        Loading...
+      </div>
+    );
+  }
+  if (notFound || !campaign) {
+    return <Navigate to={getPathForRoute('notifications')} replace />;
+  }
+  return (
+    <NotificationCreateView
+      key={campaign.id}
+      editingCampaign={campaign}
+      audienceOptions={audienceOptions}
+      templates={templates}
+      onBack={onBack}
+      onSaved={onSaved}
+      onNotify={onNotify}
+    />
+  );
+}
+
 export default function App() {
   const { lang, t, numberLocale } = useI18n();
   const location = useLocation();
@@ -251,7 +331,14 @@ export default function App() {
   const [activities, setActivities] = useState<ActivityTypeItem[]>([]);
   const [conditions, setConditions] = useState<ChronicConditionItem[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [pushCampaigns, setPushCampaigns] = useState<PushCampaignItem[]>([]);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
+  const [notificationsNextCursor, setNotificationsNextCursor] = useState<string | null>(null);
+  const [notificationsUnreadOnly, setNotificationsUnreadOnly] = useState(false);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationsLoadingMore, setNotificationsLoadingMore] = useState(false);
+  const [notificationAudienceOptions, setNotificationAudienceOptions] =
+    useState<AdminNotificationAudienceOptions | null>(null);
+  const [notificationTemplates, setNotificationTemplates] = useState<AdminNotificationTemplate[]>([]);
 
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [theme, setTheme] = useState<ThemeMode>(() => {
@@ -335,8 +422,9 @@ export default function App() {
       kalloApi.listActivities(),
       kalloApi.listConditions(),
       kalloApi.listBadges(),
-      kalloApi.listCampaigns(),
-      kalloApi.listAdminNotifications(),
+      kalloApi.getNotificationAudienceOptions(),
+      kalloApi.listNotificationTemplates({ page: 1, size: 100 }),
+      kalloApi.listAdminNotifications({ limit: 20 }),
     ]);
 
     const [
@@ -348,7 +436,8 @@ export default function App() {
       actRes,
       condRes,
       badgeRes,
-      pushRes,
+      audienceOptRes,
+      tplRes,
       adminNotifRes,
     ] = results;
 
@@ -377,8 +466,17 @@ export default function App() {
     if (actRes.status === 'fulfilled') setActivities(actRes.value.items);
     if (condRes.status === 'fulfilled') setConditions(condRes.value.items);
     if (badgeRes.status === 'fulfilled') setBadges(badgeRes.value.items);
-    if (pushRes.status === 'fulfilled') setPushCampaigns(pushRes.value.items);
-    if (adminNotifRes.status === 'fulfilled') setNotifications(adminNotifRes.value.items);
+    if (audienceOptRes.status === 'fulfilled') {
+      setNotificationAudienceOptions(audienceOptRes.value);
+    }
+    if (tplRes.status === 'fulfilled') {
+      setNotificationTemplates(tplRes.value.items);
+    }
+    if (adminNotifRes.status === 'fulfilled') {
+      setNotifications(adminNotifRes.value.items);
+      setNotificationsNextCursor(adminNotifRes.value.nextCursor);
+      setUnreadNotificationCount(adminNotifRes.value.unreadCount);
+    }
 
     const failures = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
     if (failures.length > 0) {
@@ -403,6 +501,58 @@ export default function App() {
       void hydrateAll();
     }
   }, [authUser, hydrateAll]);
+
+  // 60s visibility-aware polling for admin unread notification badge
+  useEffect(() => {
+    if (!authUser) return;
+    const pollUnread = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+      kalloApi
+        .getUnreadNotificationsCount()
+        .then((res) => setUnreadNotificationCount(res.count))
+        .catch(() => {
+          // ignore silent background poll failures
+        });
+    };
+    const intervalId = window.setInterval(pollUnread, 60_000);
+    return () => window.clearInterval(intervalId);
+  }, [authUser]);
+
+  const fetchBellNotifications = useCallback(
+    async (opts?: { unreadOnly?: boolean; append?: boolean; cursor?: string | null }) => {
+      const targetUnread = opts?.unreadOnly ?? notificationsUnreadOnly;
+      if (opts?.append) {
+        setNotificationsLoadingMore(true);
+      } else {
+        setNotificationsLoading(true);
+      }
+      try {
+        const res = await kalloApi.listAdminNotifications({
+          limit: 20,
+          unreadOnly: targetUnread,
+          cursor: opts?.append && opts?.cursor ? opts.cursor : undefined,
+        });
+        setNotifications((prev) => (opts?.append ? [...prev, ...res.items] : res.items));
+        setNotificationsNextCursor(res.nextCursor);
+        setUnreadNotificationCount(res.unreadCount);
+      } catch (err) {
+        showApiError(err);
+      } finally {
+        setNotificationsLoading(false);
+        setNotificationsLoadingMore(false);
+      }
+    },
+    [notificationsUnreadOnly, showApiError]
+  );
+
+  const refreshNotificationTemplates = useCallback(async () => {
+    try {
+      const res = await kalloApi.listNotificationTemplates({ page: 1, size: 100 });
+      setNotificationTemplates(res.items);
+    } catch {
+      // ignore background refresh error
+    }
+  }, []);
 
   const pendingReviewCount = useMemo(
     () => Math.max(serverPendingReviewCount, submissions.filter((s) => s.status === 'pending').length),
@@ -429,6 +579,11 @@ export default function App() {
     setUsers([]);
     setFoods([]);
     setDashboardData(null);
+    setNotifications([]);
+    setUnreadNotificationCount(0);
+    setNotificationsNextCursor(null);
+    setNotificationAudienceOptions(null);
+    setNotificationTemplates([]);
     navigate('/login', { replace: true });
   }, [navigate]);
 
@@ -694,19 +849,66 @@ export default function App() {
       onEditFood={handleEditFood}
       pendingReviewCount={pendingReviewCount}
       notifications={notifications}
+      unreadNotificationCount={unreadNotificationCount}
+      notificationsNextCursor={notificationsNextCursor}
+      notificationsLoading={notificationsLoading}
+      notificationsLoadingMore={notificationsLoadingMore}
+      notificationsUnreadOnly={notificationsUnreadOnly}
+      onOpenNotifications={() => {
+        void fetchBellNotifications({ unreadOnly: notificationsUnreadOnly, append: false });
+      }}
+      onRefreshNotifications={() => {
+        void fetchBellNotifications({ unreadOnly: notificationsUnreadOnly, append: false });
+      }}
+      onToggleNotificationsUnreadOnly={(nextUnreadOnly) => {
+        setNotificationsUnreadOnly(nextUnreadOnly);
+        void fetchBellNotifications({ unreadOnly: nextUnreadOnly, append: false });
+      }}
+      onLoadMoreNotifications={() => {
+        if (notificationsNextCursor) {
+          void fetchBellNotifications({
+            unreadOnly: notificationsUnreadOnly,
+            append: true,
+            cursor: notificationsNextCursor,
+          });
+        }
+      }}
       onMarkAllRead={async () => {
         try {
-          const res = await kalloApi.markAllAdminNotificationsRead();
-          setNotifications(res.items);
+          await kalloApi.markAllAdminNotificationsRead();
+          setNotifications((prev) =>
+            notificationsUnreadOnly ? [] : prev.map((n) => ({ ...n, read: true }))
+          );
+          setUnreadNotificationCount(0);
           notify('info', t('toast.allRead'));
         } catch (err) {
           showApiError(err);
         }
       }}
       onMarkRead={async (id) => {
+        const target = notifications.find((n) => n.id === id);
+        if (!target || target.read) return;
         try {
-          const res = await kalloApi.markAdminNotificationRead(id);
-          setNotifications((prev) => prev.map((n) => (n.id === id ? res.item : n)));
+          await kalloApi.markAdminNotificationRead(id);
+          setNotifications((prev) =>
+            notificationsUnreadOnly
+              ? prev.filter((n) => n.id !== id)
+              : prev.map((n) => (n.id === id ? { ...n, read: true } : n))
+          );
+          setUnreadNotificationCount((c) => Math.max(0, c - 1));
+        } catch (err) {
+          showApiError(err);
+        }
+      }}
+      onDeleteNotification={async (id) => {
+        const target = notifications.find((n) => n.id === id);
+        try {
+          await kalloApi.deleteAdminNotification(id);
+          setNotifications((prev) => prev.filter((n) => n.id !== id));
+          if (target && !target.read) {
+            setUnreadNotificationCount((c) => Math.max(0, c - 1));
+          }
+          notify('info', t('toast.bellDeleted'));
         } catch (err) {
           showApiError(err);
         }
@@ -804,33 +1006,40 @@ export default function App() {
     />
   );
 
+  const handleCampaignSaved = useCallback(
+    (campaign: PushCampaignItem, mode: CampaignSendMode | 'UPDATE') => {
+      navigate(getPathForRoute('notifications'));
+      if (mode === 'SEND_NOW') {
+        notify('success', t('toast.pushSentQueued'), campaign.name);
+      } else if (mode === 'SCHEDULE') {
+        notify(
+          'success',
+          t('toast.pushScheduled', { time: formatDateTimeVn(campaign.scheduledAt, lang) }),
+          t('toast.pushScheduledDesc', { count: campaign.estimatedUsers.toLocaleString(numberLocale) })
+        );
+      } else if (mode === 'UPDATE') {
+        notify('success', t('toast.pushUpdated'), campaign.name);
+      } else {
+        notify('info', t('toast.pushDraftSaved'), campaign.name);
+      }
+    },
+    [lang, navigate, notify, numberLocale, t]
+  );
+
+  const navState = (location.state as {
+    cloneFrom?: PushCampaignItem;
+    templateId?: string;
+  } | null) ?? null;
+
   const notificationCreateElement = (
     <NotificationCreateView
+      key={`${navState?.cloneFrom?.id ?? 'new'}-${navState?.templateId ?? 'none'}`}
+      cloneSource={navState?.cloneFrom ?? null}
+      initialTemplateId={navState?.templateId}
+      audienceOptions={notificationAudienceOptions}
+      templates={notificationTemplates}
       onBack={() => navigate(getPathForRoute('notifications'))}
-      onSaveCampaign={async (campaign, mode) => {
-        try {
-          const res = await kalloApi.createCampaign({ ...campaign, mode });
-          setPushCampaigns((prev) => [res.item, ...prev]);
-          navigate(getPathForRoute('notifications'));
-          if (mode === 'send') {
-            notify(
-              'success',
-              t('toast.pushSentNow', { count: res.item.recipientsCount.toLocaleString(numberLocale) }),
-              res.item.title
-            );
-          } else if (mode === 'schedule') {
-            notify(
-              'success',
-              t('toast.pushScheduled', { time: res.item.timeDisplay }),
-              t('toast.pushScheduledDesc', { count: res.item.recipientsCount.toLocaleString(numberLocale) })
-            );
-          } else {
-            notify('info', t('toast.pushDraftSaved'), t('toast.pushDraftSavedDesc', { id: res.item.id }));
-          }
-        } catch (err) {
-          showApiError(err);
-        }
-      }}
+      onSaved={handleCampaignSaved}
       onNotify={notify}
     />
   );
@@ -1075,45 +1284,19 @@ export default function App() {
             path="/notifications"
             element={
               <NotificationsView
-                campaigns={pushCampaigns}
-                onCreateNew={() => navigate(getPathForRoute('notification-create'))}
-                onCancelSchedule={async (id) => {
-                  try {
-                    const res = await kalloApi.cancelSchedule(id);
-                    setPushCampaigns((prev) => prev.map((c) => (c.id === res.item.id ? res.item : c)));
-                    notify('warning', t('toast.pushCancelled'), t('toast.pushCancelledDesc', { id }));
-                  } catch (err) {
-                    showApiError(err);
-                  }
-                }}
-                onRetryFailed={async (id) => {
-                  try {
-                    const res = await kalloApi.retryFailed(id);
-                    setPushCampaigns((prev) => prev.map((c) => (c.id === res.item.id ? res.item : c)));
-                    notify('success', t('toast.pushRetried'), t('toast.pushRetriedDesc', { id }));
-                  } catch (err) {
-                    showApiError(err);
-                  }
-                }}
-                onDuplicateCampaign={async (campaign) => {
-                  try {
-                    const res = await kalloApi.duplicateCampaign(campaign.id);
-                    setPushCampaigns((prev) => [res.item, ...prev]);
-                    notify('info', t('toast.pushDuplicated'), t('toast.pushDuplicatedDesc', { id: res.item.id }));
-                  } catch (err) {
-                    showApiError(err);
-                  }
-                }}
-                onDeleteCampaign={async (id) => {
-                  try {
-                    await kalloApi.deleteCampaign(id);
-                    setPushCampaigns((prev) => prev.filter((c) => c.id !== id));
-                    notify('warning', t('toast.pushDeleted'), t('toast.pushDeletedDesc', { id }));
-                  } catch (err) {
-                    showApiError(err);
-                  }
-                }}
-                onCheckGateway={() => kalloApi.checkGateway()}
+                audienceOptions={notificationAudienceOptions}
+                templates={notificationTemplates}
+                onCreateCampaign={(opts) =>
+                  navigate(getPathForRoute('notification-create'), {
+                    state: opts
+                      ? { cloneFrom: opts.cloneFrom, templateId: opts.templateId }
+                      : undefined,
+                  })
+                }
+                onEditCampaign={(campaign) =>
+                  navigate(getNotificationCampaignEditPath(campaign.id))
+                }
+                onRefreshTemplates={refreshNotificationTemplates}
                 onNotify={notify}
               />
             }
@@ -1121,6 +1304,18 @@ export default function App() {
 
           <Route path="/notifications/create" element={notificationCreateElement} />
           <Route path="/notifications/new" element={notificationCreateElement} />
+          <Route
+            path="/notifications/:campaignId/edit"
+            element={
+              <NotificationCampaignEditRoute
+                audienceOptions={notificationAudienceOptions}
+                templates={notificationTemplates}
+                onBack={() => navigate(getPathForRoute('notifications'))}
+                onSaved={handleCampaignSaved}
+                onNotify={notify}
+              />
+            }
+          />
 
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>

@@ -4,21 +4,33 @@ import {
   AdminBadgeRecipient,
   AdminBadgeStats,
   AdminGameAdjustmentItem,
+  AdminNotificationAudienceEstimate,
+  AdminNotificationAudienceOptions,
+  AdminNotificationTemplate,
   AdminPointsAdjustmentResult,
   AdminPointTransaction,
   AdminStreakAdjustmentResult,
   AdminUserGameState,
   BadgeItem,
   ChronicConditionItem,
+  CreateCampaignPayload,
+  CreateTemplatePayload,
   FoodItem,
   FoodSubmission,
   IngredientItem,
   KalloUser,
-  NotificationItem,
+  NotificationAudienceFilter,
+  NotificationPageResult,
   PushCampaignItem,
+  PushCampaignStatus,
+  ScheduleCampaignPayload,
+  SendCampaignPayload,
   StreakAdjustmentOp,
+  UpdateCampaignPayload,
+  UpdateTemplatePayload,
   UserRole,
   UserStatus,
+  VersionedReasonPayload,
 } from '../types/kallo';
 import {
   AuthUserProfile,
@@ -29,6 +41,7 @@ import {
   normalizeAdminBadgeRecipient,
   normalizeAdminBadgeStats,
   normalizeAdminGameAdjustment,
+  normalizeAdminNotificationTemplate,
   normalizeAdminPointsAdjustmentResult,
   normalizeAdminPointTransaction,
   normalizeAdminStreakAdjustmentResult,
@@ -44,7 +57,9 @@ import {
   normalizeIngredientItem,
   normalizeKalloUser,
   normalizeListResult,
-  normalizeNotificationItem,
+  normalizeNotificationAudienceEstimate,
+  normalizeNotificationAudienceOptions,
+  normalizeNotificationPage,
   normalizePagedResult,
   normalizePushCampaignItem,
   unwrapSpringPayload,
@@ -105,6 +120,22 @@ export interface FoodsListResponse {
   totalPages: number;
   categories?: string[];
   pendingReviewCount?: number;
+}
+
+export interface NotificationCampaignsListResponse {
+  items: PushCampaignItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface NotificationTemplatesListResponse {
+  items: AdminNotificationTemplate[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
 }
 
 export function getApiBaseUrl(): string {
@@ -794,89 +825,255 @@ export const kalloApi = {
     return normalizeAdminStreakAdjustmentResult(raw);
   },
 
-  // Push Notifications
-  listCampaigns: async () => {
-    const raw = await requestRaw<unknown>('/admin/notifications/campaigns?page=0&size=50');
-    return { items: normalizeListResult<unknown>(raw).map(normalizePushCampaignItem) };
+  // Push Notification Campaigns & Audience
+  getNotificationAudienceOptions: async (): Promise<AdminNotificationAudienceOptions> => {
+    const raw = await requestRaw<unknown>('/admin/notifications/audience-options');
+    return normalizeNotificationAudienceOptions(raw);
   },
-  createCampaign: async (item: Partial<PushCampaignItem> & { mode?: 'send' | 'schedule' | 'draft' }) => {
+  estimateNotificationAudience: async (
+    filter: Partial<NotificationAudienceFilter>
+  ): Promise<AdminNotificationAudienceEstimate> => {
+    const body = {
+      platforms: filter.platforms ?? [],
+      appVersions: filter.appVersions ?? [],
+      goals: filter.goals ?? [],
+    };
+    const raw = await requestRaw<unknown>('/admin/notifications/campaigns/estimate', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+    return normalizeNotificationAudienceEstimate(raw);
+  },
+  listCampaigns: async (params?: {
+    q?: string;
+    status?: PushCampaignStatus | 'ALL';
+    templateId?: string;
+    from?: string;
+    to?: string;
+    sort?: string;
+    page?: number;
+    size?: number;
+  }): Promise<NotificationCampaignsListResponse> => {
+    const qs = new URLSearchParams();
+    if (params?.q?.trim()) qs.set('q', params.q.trim());
+    const status = normalizeEnumFilter(params?.status);
+    if (status) qs.set('status', status);
+    if (params?.templateId?.trim()) qs.set('templateId', params.templateId.trim());
+    if (params?.from?.trim()) qs.set('from', params.from.trim());
+    if (params?.to?.trim()) qs.set('to', params.to.trim());
+    if (params?.sort?.trim()) qs.set('sort', params.sort.trim());
+    qs.set('page', String(toZeroBasedPage(params?.page)));
+    qs.set('size', String(params?.size ?? 20));
+    const raw = await requestRaw<unknown>(`/admin/notifications/campaigns?${qs.toString()}`);
+    const paged = normalizePagedResult<unknown>(raw, params?.page ?? 1, params?.size ?? 20);
+    return {
+      items: paged.items.map(normalizePushCampaignItem),
+      total: paged.total,
+      page: extractZeroBasedPage(paged.raw, params?.page ?? 1),
+      pageSize: paged.pageSize,
+      totalPages: paged.totalPages,
+    };
+  },
+  getCampaign: async (id: string): Promise<{ item: PushCampaignItem }> => {
+    const raw = await requestRaw<unknown>(`/admin/notifications/campaigns/${normalizeIdForPath(id)}`);
+    return {
+      item: normalizePushCampaignItem(normalizeEntityResult<unknown>(raw, ['item', 'campaign'])),
+    };
+  },
+  createCampaign: async (payload: CreateCampaignPayload): Promise<{ item: PushCampaignItem }> => {
     const raw = await requestRaw<unknown>('/admin/notifications/campaigns', {
       method: 'POST',
-      body: JSON.stringify(item),
+      body: JSON.stringify(payload),
     });
     return {
-      item: normalizePushCampaignItem(normalizeEntityResult<unknown>(raw, ['item', 'campaign', 'notification'])),
+      item: normalizePushCampaignItem(normalizeEntityResult<unknown>(raw, ['item', 'campaign'])),
     };
   },
-  cancelSchedule: async (id: string) => {
-    const encodedId = normalizeIdForPath(id);
-    const current = await requestRaw<unknown>(`/admin/notifications/campaigns/${encodedId}`);
-    const entity = normalizeEntityResult<Record<string, unknown>>(current, ['item', 'campaign', 'notification']);
-    const version = typeof entity?.version === 'number' ? entity.version : 0;
-    const raw = await requestRaw<unknown>(`/admin/notifications/campaigns/${encodedId}/cancel`, {
-      method: 'POST',
-      body: JSON.stringify({ version, reason: 'Cancelled by admin console' }),
+  updateCampaign: async (
+    id: string,
+    payload: UpdateCampaignPayload
+  ): Promise<{ item: PushCampaignItem }> => {
+    const raw = await requestRaw<unknown>(`/admin/notifications/campaigns/${normalizeIdForPath(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
     });
     return {
-      item: normalizePushCampaignItem(normalizeEntityResult<unknown>(raw, ['item', 'campaign', 'notification'])),
+      item: normalizePushCampaignItem(normalizeEntityResult<unknown>(raw, ['item', 'campaign'])),
     };
   },
-  retryFailed: async (id: string) => {
-    const encodedId = normalizeIdForPath(id);
-    const current = await requestRaw<unknown>(`/admin/notifications/campaigns/${encodedId}`);
-    const entity = normalizeEntityResult<Record<string, unknown>>(current, ['item', 'campaign', 'notification']);
-    const version = typeof entity?.version === 'number' ? entity.version : 0;
-    const raw = await requestRaw<unknown>(`/admin/notifications/campaigns/${encodedId}/send`, {
-      method: 'POST',
-      body: JSON.stringify({ version, reason: 'Retried by admin console' }),
-    });
+  scheduleCampaign: async (
+    id: string,
+    payload: ScheduleCampaignPayload
+  ): Promise<{ item: PushCampaignItem }> => {
+    const raw = await requestRaw<unknown>(
+      `/admin/notifications/campaigns/${normalizeIdForPath(id)}/schedule`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
     return {
-      item: normalizePushCampaignItem(normalizeEntityResult<unknown>(raw, ['item', 'campaign', 'notification'])),
+      item: normalizePushCampaignItem(normalizeEntityResult<unknown>(raw, ['item', 'campaign'])),
     };
   },
-  duplicateCampaign: async (id: string) => {
-    const raw = await requestRaw<unknown>(`/admin/notifications/campaigns/${normalizeIdForPath(id)}/duplicate`, {
-      method: 'POST',
-    });
+  sendCampaignNow: async (
+    id: string,
+    payload: SendCampaignPayload
+  ): Promise<{ item: PushCampaignItem }> => {
+    const raw = await requestRaw<unknown>(
+      `/admin/notifications/campaigns/${normalizeIdForPath(id)}/send`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
     return {
-      item: normalizePushCampaignItem(normalizeEntityResult<unknown>(raw, ['item', 'campaign', 'notification'])),
+      item: normalizePushCampaignItem(normalizeEntityResult<unknown>(raw, ['item', 'campaign'])),
     };
   },
-  deleteCampaign: async (id: string) => {
-    const encodedId = normalizeIdForPath(id);
-    const current = await requestRaw<unknown>(`/admin/notifications/campaigns/${encodedId}`);
-    const entity = normalizeEntityResult<Record<string, unknown>>(current, ['item', 'campaign', 'notification']);
-    const version = typeof entity?.version === 'number' ? entity.version : 0;
-    await requestRaw<unknown>(`/admin/notifications/campaigns/${encodedId}/cancel`, {
-      method: 'POST',
-      body: JSON.stringify({ version, reason: 'Deleted by admin console' }),
-    });
-    return { ok: true };
-  },
-  checkGateway: async () => {
-    const raw = await requestRaw<unknown>('/admin/notifications/audience-options');
-    unwrapSpringPayload<Record<string, unknown>>(raw);
+  cancelCampaign: async (
+    id: string,
+    payload: VersionedReasonPayload
+  ): Promise<{ item: PushCampaignItem }> => {
+    const raw = await requestRaw<unknown>(
+      `/admin/notifications/campaigns/${normalizeIdForPath(id)}/cancel`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
     return {
-      fcmMs: 0,
-      apnsMs: 0,
-      checkedAt: new Date().toISOString(),
+      item: normalizePushCampaignItem(normalizeEntityResult<unknown>(raw, ['item', 'campaign'])),
+    };
+  },
+
+  // Admin Notification Templates
+  listNotificationTemplates: async (params?: {
+    q?: string;
+    active?: boolean | 'ALL';
+    sort?: string;
+    page?: number;
+    size?: number;
+  }): Promise<NotificationTemplatesListResponse> => {
+    const qs = new URLSearchParams();
+    if (params?.q?.trim()) qs.set('q', params.q.trim());
+    if (typeof params?.active === 'boolean') qs.set('active', String(params.active));
+    if (params?.sort?.trim()) qs.set('sort', params.sort.trim());
+    qs.set('page', String(toZeroBasedPage(params?.page)));
+    qs.set('size', String(params?.size ?? 20));
+    const raw = await requestRaw<unknown>(`/admin/notifications/templates?${qs.toString()}`);
+    const paged = normalizePagedResult<unknown>(raw, params?.page ?? 1, params?.size ?? 20);
+    return {
+      items: paged.items.map(normalizeAdminNotificationTemplate),
+      total: paged.total,
+      page: extractZeroBasedPage(paged.raw, params?.page ?? 1),
+      pageSize: paged.pageSize,
+      totalPages: paged.totalPages,
+    };
+  },
+  getNotificationTemplate: async (id: string): Promise<{ item: AdminNotificationTemplate }> => {
+    const raw = await requestRaw<unknown>(`/admin/notifications/templates/${normalizeIdForPath(id)}`);
+    return {
+      item: normalizeAdminNotificationTemplate(
+        normalizeEntityResult<unknown>(raw, ['item', 'template'])
+      ),
+    };
+  },
+  createNotificationTemplate: async (
+    payload: CreateTemplatePayload
+  ): Promise<{ item: AdminNotificationTemplate }> => {
+    const raw = await requestRaw<unknown>('/admin/notifications/templates', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return {
+      item: normalizeAdminNotificationTemplate(
+        normalizeEntityResult<unknown>(raw, ['item', 'template'])
+      ),
+    };
+  },
+  updateNotificationTemplate: async (
+    id: string,
+    payload: UpdateTemplatePayload
+  ): Promise<{ item: AdminNotificationTemplate }> => {
+    const raw = await requestRaw<unknown>(
+      `/admin/notifications/templates/${normalizeIdForPath(id)}`,
+      {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+      }
+    );
+    return {
+      item: normalizeAdminNotificationTemplate(
+        normalizeEntityResult<unknown>(raw, ['item', 'template'])
+      ),
+    };
+  },
+  activateNotificationTemplate: async (
+    id: string,
+    payload: VersionedReasonPayload
+  ): Promise<{ item: AdminNotificationTemplate }> => {
+    const raw = await requestRaw<unknown>(
+      `/admin/notifications/templates/${normalizeIdForPath(id)}/activate`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+    return {
+      item: normalizeAdminNotificationTemplate(
+        normalizeEntityResult<unknown>(raw, ['item', 'template'])
+      ),
+    };
+  },
+  deactivateNotificationTemplate: async (
+    id: string,
+    payload: VersionedReasonPayload
+  ): Promise<{ item: AdminNotificationTemplate }> => {
+    const raw = await requestRaw<unknown>(
+      `/admin/notifications/templates/${normalizeIdForPath(id)}/deactivate`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+    return {
+      item: normalizeAdminNotificationTemplate(
+        normalizeEntityResult<unknown>(raw, ['item', 'template'])
+      ),
     };
   },
 
   // Admin Bell Notifications
-  listAdminNotifications: async () => {
-    const raw = await requestRaw<unknown>('/notifications?limit=20');
-    return { items: normalizeListResult<unknown>(raw).map(normalizeNotificationItem) };
+  listAdminNotifications: async (params?: {
+    cursor?: string;
+    limit?: number;
+    unreadOnly?: boolean;
+  }): Promise<NotificationPageResult> => {
+    const qs = new URLSearchParams();
+    if (params?.cursor) qs.set('cursor', params.cursor);
+    qs.set('limit', String(params?.limit ?? 20));
+    if (params?.unreadOnly !== undefined) qs.set('unreadOnly', String(params.unreadOnly));
+    const raw = await requestRaw<unknown>(`/notifications?${qs.toString()}`);
+    return normalizeNotificationPage(raw);
   },
-  markAllAdminNotificationsRead: async () => {
-    await requestRaw<unknown>('/notifications/read-all', { method: 'PUT' });
-    const raw = await requestRaw<unknown>('/notifications?limit=20');
-    return { items: normalizeListResult<unknown>(raw).map(normalizeNotificationItem) };
+  getUnreadNotificationsCount: async (): Promise<{ count: number }> => {
+    const raw = await requestRaw<unknown>('/notifications/unread-count');
+    const payload = unwrapSpringPayload<Record<string, unknown>>(raw);
+    const count = Number(payload?.count ?? 0);
+    return { count: Number.isFinite(count) && count >= 0 ? Math.trunc(count) : 0 };
   },
-  markAdminNotificationRead: async (id: string) => {
-    await requestRaw<unknown>(`/notifications/${normalizeIdForPath(id)}/read`, {
+  markAllAdminNotificationsRead: async (): Promise<void> => {
+    await requestRaw<void>('/notifications/read-all', { method: 'PUT' });
+  },
+  markAdminNotificationRead: async (id: string): Promise<void> => {
+    await requestRaw<void>(`/notifications/${normalizeIdForPath(id)}/read`, {
       method: 'PUT',
     });
-    return { item: normalizeNotificationItem({ id, read: true }) };
+  },
+  deleteAdminNotification: async (id: string): Promise<void> => {
+    await requestRaw<void>(`/notifications/${normalizeIdForPath(id)}`, {
+      method: 'DELETE',
+    });
   },
 };
