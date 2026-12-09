@@ -16,6 +16,7 @@ import {
 import { useI18n } from '../contexts/LanguageContext';
 import { AdminAuditLogItem, FoodItem, KalloUser, RouteId } from '../types/kallo';
 import { SafeImage } from '../components/SafeImage';
+import { KALLO_ASSETS } from '../constants/assets';
 import { TablePagination } from '../components/TablePagination';
 import { formatChartAxisLabel, getVisibleTickIndices } from '../utils/chartAxis';
 import { formatShortId } from '../utils/formatId';
@@ -924,7 +925,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <SafeImage
                         src={u.avatar}
                         alt={u.name}
-                        className="w-9 h-9 rounded-full object-cover shrink-0"
+                        fallbackSrc={KALLO_ASSETS.userPlaceholder}
+                        className="w-9 h-9 rounded-full object-cover shrink-0 border border-outline-variant/30"
                         fallbackText={u.initials}
                         fallbackClassName="bg-primary-fixed text-primary dark:text-primary-fixed-dim text-xs"
                       />

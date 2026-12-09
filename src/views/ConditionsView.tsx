@@ -170,7 +170,7 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
     const header =
       lang === 'en'
         ? 'No.,Code,Condition Name,Description,Users,Status\n'
-        : 'STT,Mã bệnh,Tên bệnh mãn tính,Mô tả,Người dùng,Trạng thái\n';
+        : 'STT,Mã,Tên bệnh mãn tính,Mô tả,Người dùng,Trạng thái\n';
     const body = exportItems
       .map(
         (c, idx) =>
@@ -298,9 +298,8 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setViewMode('list')}
-                className={`h-7 px-2.5 rounded-lg flex items-center gap-1 text-xs font-bold transition-colors ${
-                  viewMode === 'list' ? 'bg-surface-container-lowest text-primary dark:text-primary-fixed-dim shadow-xs' : 'text-on-surface-variant'
-                }`}
+                className={`h-7 px-2.5 rounded-lg flex items-center gap-1 text-xs font-bold transition-colors ${viewMode === 'list' ? 'bg-surface-container-lowest text-primary dark:text-primary-fixed-dim shadow-xs' : 'text-on-surface-variant'
+                  }`}
                 title={t('conditions.viewTableTitle')}
               >
                 <List className="w-4 h-4" />
@@ -309,9 +308,8 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
               <button
                 type="button"
                 onClick={() => setViewMode('grid')}
-                className={`h-7 px-2.5 rounded-lg flex items-center gap-1 text-xs font-bold transition-colors ${
-                  viewMode === 'grid' ? 'bg-surface-container-lowest text-primary dark:text-primary-fixed-dim shadow-xs' : 'text-on-surface-variant'
-                }`}
+                className={`h-7 px-2.5 rounded-lg flex items-center gap-1 text-xs font-bold transition-colors ${viewMode === 'grid' ? 'bg-surface-container-lowest text-primary dark:text-primary-fixed-dim shadow-xs' : 'text-on-surface-variant'
+                  }`}
                 title={t('conditions.viewGridTitle')}
               >
                 <LayoutGrid className="w-4 h-4" />
@@ -348,18 +346,18 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
                 ) : (
                   pagedConditions.map((item, idx) => (
                     <tr key={item.id} className="hover:bg-surface-container-low/50 transition-colors">
-                      <td className="py-2.5 px-4 text-center font-bold text-outline tabular-nums align-top whitespace-nowrap">
+                      <td className="py-2 px-4 text-center font-bold text-outline tabular-nums align-top whitespace-nowrap">
                         {(safePage - 1) * pageSize + idx + 1}
                       </td>
-                      <td className="py-2.5 px-4 whitespace-nowrap align-top font-mono text-xs text-on-surface">
+                      <td className="py-2 px-4 whitespace-nowrap align-top font-mono text-xs text-on-surface">
                         {item.code}
                       </td>
 
-                      <td className="py-2.5 px-4 align-top min-w-[200px]">
-                        <p className="text-sm font-extrabold text-on-surface">{item.name}</p>
+                      <td className="py-2 px-4 align-top min-w-[200px]">
+                        <p className="text-sm font-bold text-on-surface">{item.name}</p>
                       </td>
 
-                      <td className="py-2.5 px-4 align-top max-w-lg">
+                      <td className="py-2 px-4 align-top max-w-lg">
                         <p
                           title={item.description || undefined}
                           className="text-xs text-on-surface-variant leading-relaxed line-clamp-2"
@@ -368,14 +366,14 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
                         </p>
                       </td>
 
-                      <td className="py-2.5 px-4 text-right whitespace-nowrap align-top">
+                      <td className="py-2 px-4 text-right whitespace-nowrap align-top">
                         <p className="font-extrabold text-on-surface tabular-nums">
                           {item.affectedUsers.toLocaleString(numberLocale)}
                         </p>
                         <p className="text-[11px] text-on-surface-variant">{t('conditions.usersUnit')}</p>
                       </td>
 
-                      <td className="py-2.5 px-4 whitespace-nowrap align-top">
+                      <td className="py-2 px-4 whitespace-nowrap align-top">
                         <Switch
                           checked={item.active}
                           onChange={async () => {
@@ -388,7 +386,7 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
                         />
                       </td>
 
-                      <td className="py-2.5 px-5 text-right whitespace-nowrap align-top">
+                      <td className="py-2 px-5 text-right whitespace-nowrap align-top">
                         <button
                           type="button"
                           onClick={() => openEditModal(item)}

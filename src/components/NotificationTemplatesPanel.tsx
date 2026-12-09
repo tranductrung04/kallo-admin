@@ -6,7 +6,6 @@ import {
   Edit3,
   FileText,
   Loader2,
-  Plus,
   RefreshCw,
   Search,
   Send,
@@ -371,15 +370,6 @@ export const NotificationTemplatesPanel: React.FC<NotificationTemplatesPanelProp
               <RefreshCw className={`w-[17px] h-[17px] ${loading ? 'animate-spin' : ''}`} />
             </button>
           </div>
-
-          <button
-            type="button"
-            onClick={openCreateDrawer}
-            className="h-9 px-4 rounded-xl bg-primary text-white text-xs font-bold shadow-sm hover:opacity-95 flex items-center gap-2 cursor-pointer shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            {t('notifTpl.createBtn')}
-          </button>
         </div>
 
         {/* Table */}

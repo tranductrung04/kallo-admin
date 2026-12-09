@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowLeft, Search, Trash2 } from 'lucide-react';
 import { FoodIngredientLine, FoodItem, FoodSource, IngredientItem, MealTime } from '../types/kallo';
 import { SafeImage } from '../components/SafeImage';
+import { KALLO_ASSETS } from '../constants/assets';
 import { useI18n } from '../contexts/LanguageContext';
 import { translateDomainLabel } from '../utils/i18n';
 
@@ -358,7 +359,13 @@ export const FoodFormView: React.FC<FoodFormViewProps> = ({
               </label>
             </div>
             <div className="relative rounded-xl overflow-hidden border border-outline-variant/35 h-44 bg-surface-container-low">
-              <SafeImage src={imagePreview} alt={name} className="w-full h-full object-cover" />
+              <SafeImage
+                src={imagePreview}
+                alt={name || t('foodForm.imageTitle')}
+                fallbackSrc={KALLO_ASSETS.foodPlaceholder}
+                fallbackImgClassName="w-full h-full object-contain p-4 bg-surface-container-low"
+                className="w-full h-full object-cover"
+              />
             </div>
           </div>
 

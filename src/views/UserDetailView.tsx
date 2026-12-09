@@ -11,6 +11,7 @@ import {
   getAuditToneClasses,
 } from '../utils/auditLogHelpers';
 import { SafeImage } from '../components/SafeImage';
+import { KALLO_ASSETS } from '../constants/assets';
 import { AppIcon } from '../components/AppIcon';
 import { UserGamePanel } from '../components/UserGamePanel';
 import {
@@ -173,6 +174,7 @@ export const UserDetailView: React.FC<UserDetailViewProps> = ({
             <SafeImage
               src={user.avatar}
               alt={user.name}
+              fallbackSrc={KALLO_ASSETS.userPlaceholder}
               className="w-16 h-16 rounded-2xl object-cover shrink-0 border border-primary/20"
               fallbackText={initials}
               fallbackClassName="bg-primary-fixed text-primary dark:text-primary-fixed-dim text-xl"
@@ -535,7 +537,8 @@ export const UserDetailView: React.FC<UserDetailViewProps> = ({
               <SafeImage
                 src={user.avatar}
                 alt={user.name}
-                className="w-10 h-10 rounded-full object-cover shrink-0"
+                fallbackSrc={KALLO_ASSETS.userPlaceholder}
+                className="w-10 h-10 rounded-full object-cover shrink-0 border border-outline-variant/30"
                 fallbackText={initials}
                 fallbackClassName="bg-primary-fixed text-primary dark:text-primary-fixed-dim text-xs"
               />

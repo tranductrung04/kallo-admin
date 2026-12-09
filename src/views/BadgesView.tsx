@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { BadgeItem, BadgeRuleType } from '../types/kallo';
 import { kalloApi } from '../api/client';
 import { formatDisplayError } from '../utils/errorMessage';
-import { BarChart3, Pencil, Plus, Search } from 'lucide-react';
+import { BarChart3, Download, Pencil, Plus, Search } from 'lucide-react';
 import { AppIcon } from '../components/AppIcon';
 import { BadgeStatsDrawer } from '../components/BadgeStatsDrawer';
 import { TablePagination } from '../components/TablePagination';
@@ -34,7 +34,7 @@ export const BadgesView: React.FC<BadgesViewProps> = ({
   const [ruleFilter, setRuleFilter] = useState<'ALL' | BadgeRuleType>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'active' | 'inactive'>('ALL');
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(8);
+  const [pageSize, setPageSize] = useState(7);
   const [pagedBadges, setPagedBadges] = useState<BadgeItem[]>([]);
   const [total, setTotal] = useState(badges.length);
   const [loading, setLoading] = useState(false);
@@ -161,6 +161,48 @@ export const BadgesView: React.FC<BadgesViewProps> = ({
     void fetchBadges();
   };
 
+  const handleExportCsv = async () => {
+    let exportItems = pagedBadges;
+    if (total > pagedBadges.length) {
+      try {
+        const res = await kalloApi.listBadges({
+          q: debouncedSearch || undefined,
+          ruleType: ruleFilter,
+          status: statusFilter,
+          sort: 'sortOrder,asc',
+          page: 1,
+          size: Math.min(100, Math.max(total, 1)),
+        });
+        exportItems = res.items;
+      } catch {
+        exportItems = pagedBadges;
+      }
+    }
+    const esc = (v: string) => `"${(v ?? '').replace(/"/g, '""')}"`;
+    const header =
+      lang === 'en'
+        ? 'No.,Badge Name,Description,Rule Type,Unlock Rule,Threshold,Points Reward,Earned,Status\n'
+        : 'STT,Tên huy hiệu,Mô tả,Loại điều kiện,Điều kiện đạt,Ngưỡng,Điểm thưởng,Đã đạt,Trạng thái\n';
+    const body = exportItems
+      .map(
+        (b, idx) =>
+          `${idx + 1},${esc(b.name)},${esc(b.description)},${esc(b.ruleType)},${esc(
+            translateDomainLabel(b.ruleLabel, lang)
+          )},${b.threshold},${b.kPoints},${b.earnedCount},${esc(
+            b.active ? t('common.activate') : t('common.inactive')
+          )}`
+      )
+      .join('\n');
+    const blob = new Blob(['\ufeff' + header + body], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = lang === 'en' ? 'kallo-badges.csv' : 'kallo-huy-hieu.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+    onNotify?.('success', t('badges.exportTitle'), t('badges.exportDesc', { count: exportItems.length }));
+  };
+
   const selectedPreset = getBadgeIconPresetByRuleType(ruleType);
 
   return (
@@ -174,14 +216,24 @@ export const BadgesView: React.FC<BadgesViewProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreate}
-          className="h-9 px-4 rounded-xl bg-gradient-to-r from-primary to-primary-container text-white text-xs font-bold shadow-sm shadow-primary/20 hover:opacity-95 inline-flex items-center gap-1.5 self-start"
-        >
-          <Plus className="w-[17px] h-[17px]" />
-          {t('badges.addBtn')}
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => void handleExportCsv()}
+            className="h-9 px-3.5 rounded-xl border border-outline-variant/60 bg-surface-container-lowest hover:bg-surface-container-low text-xs font-bold text-on-surface flex items-center gap-2 cursor-pointer"
+          >
+            <Download className="w-[17px] h-[17px] text-on-surface-variant" />
+            {t('common.exportData')}
+          </button>
+          <button
+            type="button"
+            onClick={openCreate}
+            className="h-9 px-4 rounded-xl bg-gradient-to-r from-primary to-primary-container text-white text-xs font-bold shadow-sm shadow-primary/20 hover:opacity-95 inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-[17px] h-[17px]" />
+            {t('badges.addBtn')}
+          </button>
+        </div>
       </div>
 
       {/* 4 KPI Cards */}
@@ -363,7 +415,7 @@ export const BadgesView: React.FC<BadgesViewProps> = ({
             setPageSize(size);
             setPage(1);
           }}
-          pageSizeOptions={[5, 8, 10, 20, 50]}
+          pageSizeOptions={[5, 7, 10, 20, 50]}
           itemLabel={t('badges.itemLabel')}
         />
       </div>

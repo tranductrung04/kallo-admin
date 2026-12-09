@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { FoodSubmission, SubmissionStatus } from '../types/kallo';
 import { SafeImage } from '../components/SafeImage';
+import { KALLO_ASSETS } from '../constants/assets';
 import { AlertTriangle, ArrowLeft, X, ZoomIn } from 'lucide-react';
 import { TablePagination } from '../components/TablePagination';
 import { useI18n } from '../contexts/LanguageContext';
@@ -163,6 +164,8 @@ export const FoodReviewView: React.FC<FoodReviewViewProps> = ({
                 <SafeImage
                   src={item.image}
                   alt={item.foodName}
+                  fallbackSrc={KALLO_ASSETS.foodPlaceholder}
+                  fallbackImgClassName="w-16 h-16 rounded-xl object-contain p-1.5 bg-surface-container-low shrink-0 border border-outline-variant/30"
                   className="w-16 h-16 rounded-xl object-cover shrink-0 border border-outline-variant/30"
                 />
                 <div className="min-w-0 flex-1">
@@ -227,6 +230,7 @@ export const FoodReviewView: React.FC<FoodReviewViewProps> = ({
                   <SafeImage
                     src={activeItem.submitterAvatar}
                     alt={activeItem.submitterName}
+                    fallbackSrc={KALLO_ASSETS.userPlaceholder}
                     className="w-10 h-10 rounded-full object-cover border border-primary/20"
                     fallbackText={activeItem.submitterName.slice(0, 2).toUpperCase()}
                   />
@@ -282,7 +286,13 @@ export const FoodReviewView: React.FC<FoodReviewViewProps> = ({
                     onClick={() => setZoomOpen(true)}
                     className="group relative w-full h-52 rounded-2xl overflow-hidden border border-outline-variant/40 block"
                   >
-                    <SafeImage src={activeItem.image} alt={activeItem.foodName} className="w-full h-full object-cover" />
+                    <SafeImage
+                      src={activeItem.image}
+                      alt={activeItem.foodName}
+                      fallbackSrc={KALLO_ASSETS.foodPlaceholder}
+                      fallbackImgClassName="w-full h-full object-contain p-4 bg-surface-container-low"
+                      className="w-full h-full object-cover"
+                    />
                     <span className="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-black/75 text-white text-[11px] font-bold inline-flex items-center gap-1 opacity-90 group-hover:opacity-100">
                       <ZoomIn className="w-3.5 h-3.5" />
                       {t('foodReview.zoomPhoto')}
@@ -493,7 +503,12 @@ export const FoodReviewView: React.FC<FoodReviewViewProps> = ({
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-6"
         >
           <div className="relative max-w-2xl w-full rounded-2xl overflow-hidden bg-black shadow-2xl">
-            <SafeImage src={activeItem.image} alt={activeItem.foodName} className="w-full max-h-[80vh] object-contain" />
+            <SafeImage
+              src={activeItem.image}
+              alt={activeItem.foodName}
+              fallbackSrc={KALLO_ASSETS.foodPlaceholder}
+              className="w-full max-h-[80vh] object-contain"
+            />
             <button
               type="button"
               onClick={() => setZoomOpen(false)}

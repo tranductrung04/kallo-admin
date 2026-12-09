@@ -11,9 +11,9 @@ import {
 } from 'lucide-react';
 import { FoodItem, FoodSource, RouteId } from '../types/kallo';
 import { SafeImage } from '../components/SafeImage';
+import { KALLO_ASSETS } from '../constants/assets';
 import { TablePagination } from '../components/TablePagination';
 import { Switch } from '../components/Switch';
-import { formatShortId } from '../utils/formatId';
 import { useI18n } from '../contexts/LanguageContext';
 import { translateDomainLabel } from '../utils/i18n';
 
@@ -53,7 +53,7 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
   const [sourceFilter, setSourceFilter] = useState<'ALL' | FoodSource>('ALL');
   const [showHidden, setShowHidden] = useState(false);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(8);
+  const [pageSize, setPageSize] = useState(7);
 
   useEffect(() => {
     if (!onQueryChange) return;
@@ -102,10 +102,10 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
     [isServerPaged, foods, filtered, safePage, pageSize]
   );
 
-  const sourceMeta = (source: FoodSource) => {
-    if (source === 'system') return { label: t('foods.sourceSystem'), cls: 'text-primary dark:text-primary-fixed-dim' };
-    if (source === 'user') return { label: t('foods.sourceUser'), cls: 'text-sky-700 dark:text-sky-300' };
-    return { label: t('foods.sourceBarcode'), cls: 'text-amber-700 dark:text-amber-300' };
+  const sourceLabel = (source: FoodSource): string => {
+    if (source === 'system') return t('foods.sourceSystem');
+    if (source === 'user') return t('foods.sourceUser');
+    return t('foods.sourceBarcode');
   };
 
   return (
@@ -243,7 +243,6 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
             </thead>
             <tbody className="divide-y divide-outline-variant/25 text-[13px]">
               {pagedFoods.map((f, idx) => {
-                const sourceInfo = sourceMeta(f.source);
                 const macroTotal = Math.max(0.1, f.proteinPer100g + f.carbPer100g + f.fatPer100g);
                 const pPct = Math.round((f.proteinPer100g / macroTotal) * 100);
                 const cPct = Math.round((f.carbPer100g / macroTotal) * 100);
@@ -263,6 +262,8 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
                         <SafeImage
                           src={f.image}
                           alt={primaryName}
+                          fallbackSrc={KALLO_ASSETS.foodPlaceholder}
+                          fallbackImgClassName="w-9 h-9 rounded-xl object-contain p-1 bg-surface-container-low shrink-0 border border-outline-variant/30"
                           className="w-9 h-9 rounded-xl object-cover shrink-0 border border-outline-variant/30"
                         />
                         <div>
@@ -285,10 +286,9 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-on-surface-variant">
-                            <span className="font-mono font-semibold text-primary dark:text-primary-fixed-dim" title={f.id}>{formatShortId(f.id)}</span>
-                            {f.barcode ? ` · EAN ${f.barcode}` : ''}
-                          </p>
+                          {f.barcode && (
+                            <p className="text-xs text-on-surface-variant">EAN {f.barcode}</p>
+                          )}
                         </div>
                       </div>
                     </td>
@@ -297,10 +297,8 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
                       {translateDomainLabel(f.category, lang)}
                     </td>
 
-                    <td className="py-2 px-4 whitespace-nowrap">
-                      <span className={`text-xs font-semibold ${sourceInfo.cls}`}>
-                        {sourceInfo.label}
-                      </span>
+                    <td className="py-2 px-4 whitespace-nowrap text-on-surface">
+                      {sourceLabel(f.source)}
                     </td>
 
                     <td className="py-2 px-4">
@@ -377,7 +375,7 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
             setPageSize(size);
             setPage(1);
           }}
-          pageSizeOptions={[5, 8, 10, 20, 50]}
+          pageSizeOptions={[5, 7, 10, 20, 50]}
           itemLabel={t('foods.itemLabel')}
         />
       </div>

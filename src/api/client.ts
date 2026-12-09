@@ -358,6 +358,49 @@ function extractZeroBasedPage(rawObj: Record<string, unknown>, fallbackPage: num
   return fallbackPage;
 }
 
+const USER_AVATAR_CACHE_TTL_MS = 5 * 60 * 1000;
+const userAvatarCache = new Map<string, { avatar?: string; fetchedAt: number }>();
+
+function hasExplicitAvatarField(raw: unknown): boolean {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  return (
+    'avatar' in raw ||
+    'avatarUrl' in raw ||
+    'pictureUrl' in raw ||
+    'photoUrl' in raw
+  );
+}
+
+async function hydrateMissingUserAvatars(rawItems: unknown[], users: KalloUser[]): Promise<KalloUser[]> {
+  if (users.length === 0) return users;
+  const now = Date.now();
+  return Promise.all(
+    users.map(async (user, idx) => {
+      if (!user.id) return user;
+      if (user.avatar) {
+        userAvatarCache.set(user.id, { avatar: user.avatar, fetchedAt: now });
+        return user;
+      }
+      if (hasExplicitAvatarField(rawItems[idx])) {
+        return user;
+      }
+      const cached = userAvatarCache.get(user.id);
+      if (cached && now - cached.fetchedAt < USER_AVATAR_CACHE_TTL_MS) {
+        return cached.avatar ? { ...user, avatar: cached.avatar } : user;
+      }
+      try {
+        const detailRaw = await requestRaw<unknown>(`/admin/users/${normalizeIdForPath(user.id)}`);
+        const entity = normalizeEntityResult<Record<string, unknown>>(detailRaw, ['user', 'item']);
+        const avatar = normalizeKalloUser(entity).avatar;
+        userAvatarCache.set(user.id, { avatar, fetchedAt: Date.now() });
+        return avatar ? { ...user, avatar } : user;
+      } catch {
+        return user;
+      }
+    })
+  );
+}
+
 export const kalloApi = {
   // Auth
   login: async (body: { email: string; password: string }) => {
@@ -370,6 +413,7 @@ export const kalloApi = {
   },
   refreshSession: () => refreshAccessToken(),
   logout: () => {
+    userAvatarCache.clear();
     const refreshToken = getRefreshToken();
     return requestRaw<void>(
       '/auth/logout',
@@ -414,7 +458,7 @@ export const kalloApi = {
         : normalizeGamificationOverview({});
     const usersPaged =
       usersRes.status === 'fulfilled'
-        ? normalizePagedResult<KalloUser>(usersRes.value, 1, 5)
+        ? normalizePagedResult<unknown>(usersRes.value, 1, 5)
         : { items: [], total: 0, page: 1, pageSize: 5, totalPages: 1, raw: {} };
     const pendingPaged =
       pendingSubsRes.status === 'fulfilled'
@@ -427,6 +471,11 @@ export const kalloApi = {
 
     const totalUsersCount = usersPaged.total;
     const pendingReviewCount = pendingPaged.total;
+    const rawRecentUsers = usersPaged.items;
+    const recentUsers = await hydrateMissingUserAvatars(
+      rawRecentUsers,
+      rawRecentUsers.map(normalizeKalloUser)
+    );
 
     return {
       timeframe,
@@ -446,7 +495,7 @@ export const kalloApi = {
       barLabels: [],
       barValues: [],
       pendingReviewCount,
-      recentUsers: usersPaged.items.map(normalizeKalloUser),
+      recentUsers,
       recentAuditLogs: auditPaged.items.map(normalizeAdminAuditLogItem),
       auditLogsTotal: auditPaged.total,
     };
@@ -459,6 +508,7 @@ export const kalloApi = {
     status?: string;
     page?: number;
     pageSize?: number;
+    includeAvatars?: boolean;
   }): Promise<UsersListResponse> => {
     const qs = new URLSearchParams();
     if (params?.search?.trim()) qs.set('q', params.search.trim());
@@ -471,8 +521,13 @@ export const kalloApi = {
     const query = qs.toString();
     const raw = await requestRaw<unknown>(`/admin/users${query ? `?${query}` : ''}`);
     const paged = normalizePagedResult<unknown>(raw, params?.page ?? 1, params?.pageSize ?? 50);
+    const normalizedItems = paged.items.map(normalizeKalloUser);
+    const items =
+      params?.includeAvatars !== false && normalizedItems.length <= 25
+        ? await hydrateMissingUserAvatars(paged.items, normalizedItems)
+        : normalizedItems;
     return {
-      items: paged.items.map(normalizeKalloUser),
+      items,
       total: paged.total,
       page: extractZeroBasedPage(paged.raw, params?.page ?? 1),
       pageSize: paged.pageSize,
@@ -499,6 +554,9 @@ export const kalloApi = {
     const raw = await requestRaw<unknown>(`/admin/users/${encodedId}`);
     const entity = normalizeEntityResult<Record<string, unknown>>(raw, ['user', 'item']);
     const user = normalizeKalloUser(entity);
+    if (user.id) {
+      userAvatarCache.set(user.id, { avatar: user.avatar, fetchedAt: Date.now() });
+    }
     const hasEmbeddedSessions =
       Array.isArray(entity?.sessions) || Array.isArray(entity?.activeSessions);
     if (!hasEmbeddedSessions) {

@@ -20,6 +20,7 @@ import { GoalType, KalloUser, UserRole } from '../types/kallo';
 import { kalloApi, UsersListResponse } from '../api/client';
 import { useI18n } from '../contexts/LanguageContext';
 import { SafeImage } from '../components/SafeImage';
+import { KALLO_ASSETS } from '../constants/assets';
 import { TablePagination } from '../components/TablePagination';
 import { RightSideDrawer } from '../components/RightSideDrawer';
 
@@ -81,7 +82,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(8);
+  const [pageSize, setPageSize] = useState(7);
 
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
@@ -172,6 +173,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
             status: statusFilter,
             page: 1,
             pageSize: Math.min(totalItems, 1000),
+            includeAvatars: false,
           });
           exportUsers = res.items;
         } catch {
@@ -280,8 +282,8 @@ export const UsersView: React.FC<UsersViewProps> = ({
           <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold mt-0.5">
             {serverStats
               ? t('users.kpiTotalSub', {
-                  count: Math.max(0, serverStats.totalUsers - serverStats.adminCount).toLocaleString(numberLocale),
-                })
+                count: Math.max(0, serverStats.totalUsers - serverStats.adminCount).toLocaleString(numberLocale),
+              })
               : '—'}
           </p>
         </div>
@@ -293,8 +295,8 @@ export const UsersView: React.FC<UsersViewProps> = ({
           <p className="text-[11px] text-on-surface-variant mt-0.5">
             {serverStats
               ? t('users.kpiActiveSub', {
-                  pct: formatPct(serverStats.activeUsers, serverStats.totalUsers, numberLocale),
-                })
+                pct: formatPct(serverStats.activeUsers, serverStats.totalUsers, numberLocale),
+              })
               : '—'}
           </p>
         </div>
@@ -306,8 +308,8 @@ export const UsersView: React.FC<UsersViewProps> = ({
           <p className="text-[11px] text-on-surface-variant mt-0.5">
             {serverStats
               ? t('users.kpiLockedSub', {
-                  pct: formatPct(serverStats.lockedCount, serverStats.totalUsers, numberLocale),
-                })
+                pct: formatPct(serverStats.lockedCount, serverStats.totalUsers, numberLocale),
+              })
               : '—'}
           </p>
         </div>
@@ -319,8 +321,8 @@ export const UsersView: React.FC<UsersViewProps> = ({
           <p className="text-[11px] text-on-surface-variant mt-0.5">
             {serverStats
               ? t('users.kpiAdminsSub', {
-                  pct: formatPct(serverStats.adminCount, serverStats.totalUsers, numberLocale),
-                })
+                pct: formatPct(serverStats.adminCount, serverStats.totalUsers, numberLocale),
+              })
               : '—'}
           </p>
         </div>
@@ -448,7 +450,8 @@ export const UsersView: React.FC<UsersViewProps> = ({
                       <SafeImage
                         src={u.avatar}
                         alt={u.name}
-                        className="w-8 h-8 rounded-full object-cover shrink-0"
+                        fallbackSrc={KALLO_ASSETS.userPlaceholder}
+                        className="w-8 h-8 rounded-full object-cover shrink-0 border border-outline-variant/30"
                         fallbackText={u.initials}
                         fallbackClassName="bg-primary-fixed text-primary dark:text-primary-fixed-dim text-xs"
                       />
@@ -589,7 +592,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
             setPageSize(size);
             setPage(1);
           }}
-          pageSizeOptions={[5, 8, 10, 20, 50]}
+          pageSizeOptions={[5, 7, 10, 20, 50]}
           itemLabel={t('dash.itemUsers')}
         />
       </div>
@@ -648,11 +651,10 @@ export const UsersView: React.FC<UsersViewProps> = ({
               setOpenMenu(null);
               onToggleUserLock(target.id);
             }}
-            className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold ${
-              openMenu.user.status === 'active'
-                ? 'text-error dark:text-red-400 hover:bg-error-container/50'
-                : 'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/15'
-            }`}
+            className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold ${openMenu.user.status === 'active'
+              ? 'text-error dark:text-red-400 hover:bg-error-container/50'
+              : 'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/15'
+              }`}
           >
             {openMenu.user.status === 'active' ? (
               <Lock className="w-4 h-4" />
@@ -677,103 +679,103 @@ export const UsersView: React.FC<UsersViewProps> = ({
         closeAriaLabel={t('users.drawerCloseAria')}
       >
         <form onSubmit={handleCreateUser} className="flex-1 overflow-y-auto p-6 space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-on-surface mb-1">
-                    {t('users.fullName')} <span className="text-error dark:text-red-400">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={newName}
-                    onChange={(e) => setNewName(e.target.value)}
-                    placeholder={t('users.fullNamePlaceholder')}
-                    className="w-full h-10 px-3.5 rounded-xl border border-outline-variant text-sm focus:outline-none focus:border-primary"
-                  />
-                </div>
+          <div>
+            <label className="block text-xs font-bold text-on-surface mb-1">
+              {t('users.fullName')} <span className="text-error dark:text-red-400">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder={t('users.fullNamePlaceholder')}
+              className="w-full h-10 px-3.5 rounded-xl border border-outline-variant text-sm focus:outline-none focus:border-primary"
+            />
+          </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-on-surface mb-1.5">
-                    {t('users.email')} <span className="text-error dark:text-red-400">*</span>
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={newEmail}
-                    onChange={(e) => setNewEmail(e.target.value)}
-                    placeholder={t('users.emailPlaceholder')}
-                    className="w-full h-10 px-3.5 rounded-xl border border-outline-variant text-sm focus:outline-none focus:border-primary"
-                  />
-                </div>
+          <div>
+            <label className="block text-xs font-bold text-on-surface mb-1.5">
+              {t('users.email')} <span className="text-error dark:text-red-400">*</span>
+            </label>
+            <input
+              type="email"
+              required
+              value={newEmail}
+              onChange={(e) => setNewEmail(e.target.value)}
+              placeholder={t('users.emailPlaceholder')}
+              className="w-full h-10 px-3.5 rounded-xl border border-outline-variant text-sm focus:outline-none focus:border-primary"
+            />
+          </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-on-surface mb-1.5">
-                      {t('users.password')} <span className="text-error dark:text-red-400">*</span>
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showNewPassword ? 'text' : 'password'}
-                        required
-                        minLength={8}
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder={t('users.passwordPlaceholder')}
-                        className="w-full h-10 pl-3.5 pr-10 rounded-xl border border-outline-variant text-sm focus:outline-none focus:border-primary"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowNewPassword((prev) => !prev)}
-                        aria-label={showNewPassword ? t('login.hidePassword') : t('login.showPassword')}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-outline hover:text-on-surface"
-                      >
-                        {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-on-surface mb-1.5">{t('users.rbacRole')}</label>
-                    <select
-                      value={newRole}
-                      onChange={(e) => setNewRole(e.target.value as UserRole)}
-                      className="w-full h-10 px-3 rounded-xl border border-outline-variant text-sm font-semibold focus:outline-none focus:border-primary"
-                    >
-                      <option value="USER">USER</option>
-                      <option value="ADMIN">ADMIN</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-on-surface mb-1">{t('users.goal')}</label>
-                  <select
-                    value={newGoal}
-                    onChange={(e) => setNewGoal(e.target.value as '' | GoalType)}
-                    className="w-full h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-lowest text-sm font-semibold text-on-surface focus:outline-none focus:border-primary"
-                  >
-                    <option value="">{t('users.goalNotSet')}</option>
-                    <option value="LOSE_WEIGHT">{t('notif.goalLoseWeight')}</option>
-                    <option value="MAINTAIN_WEIGHT">{t('notif.goalMaintainWeight')}</option>
-                    <option value="GAIN_WEIGHT">{t('notif.goalGainWeight')}</option>
-                  </select>
-                </div>
-
-              <div className="pt-4 flex justify-end gap-2.5 border-t border-outline-variant/30">
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-bold text-on-surface mb-1.5">
+                {t('users.password')} <span className="text-error dark:text-red-400">*</span>
+              </label>
+              <div className="relative">
+                <input
+                  type={showNewPassword ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder={t('users.passwordPlaceholder')}
+                  className="w-full h-10 pl-3.5 pr-10 rounded-xl border border-outline-variant text-sm focus:outline-none focus:border-primary"
+                />
                 <button
                   type="button"
-                  onClick={() => setAddModalOpen(false)}
-                  className="px-4 h-10 rounded-xl border border-outline-variant text-xs font-bold text-on-surface-variant hover:bg-surface-container"
+                  onClick={() => setShowNewPassword((prev) => !prev)}
+                  aria-label={showNewPassword ? t('login.hidePassword') : t('login.showPassword')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-outline hover:text-on-surface"
                 >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-5 h-10 rounded-xl bg-gradient-to-r from-primary to-primary-container text-white text-xs font-bold shadow-sm hover:opacity-95 disabled:opacity-60"
-                >
-                  {t('users.createSubmit')}
+                  {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-            </form>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-on-surface mb-1.5">{t('users.rbacRole')}</label>
+              <select
+                value={newRole}
+                onChange={(e) => setNewRole(e.target.value as UserRole)}
+                className="w-full h-10 px-3 rounded-xl border border-outline-variant text-sm font-semibold focus:outline-none focus:border-primary"
+              >
+                <option value="USER">USER</option>
+                <option value="ADMIN">ADMIN</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-on-surface mb-1">{t('users.goal')}</label>
+            <select
+              value={newGoal}
+              onChange={(e) => setNewGoal(e.target.value as '' | GoalType)}
+              className="w-full h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-lowest text-sm font-semibold text-on-surface focus:outline-none focus:border-primary"
+            >
+              <option value="">{t('users.goalNotSet')}</option>
+              <option value="LOSE_WEIGHT">{t('notif.goalLoseWeight')}</option>
+              <option value="MAINTAIN_WEIGHT">{t('notif.goalMaintainWeight')}</option>
+              <option value="GAIN_WEIGHT">{t('notif.goalGainWeight')}</option>
+            </select>
+          </div>
+
+          <div className="pt-4 flex justify-end gap-2.5 border-t border-outline-variant/30">
+            <button
+              type="button"
+              onClick={() => setAddModalOpen(false)}
+              className="px-4 h-10 rounded-xl border border-outline-variant text-xs font-bold text-on-surface-variant hover:bg-surface-container"
+            >
+              {t('common.cancel')}
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="px-5 h-10 rounded-xl bg-gradient-to-r from-primary to-primary-container text-white text-xs font-bold shadow-sm hover:opacity-95 disabled:opacity-60"
+            >
+              {t('users.createSubmit')}
+            </button>
+          </div>
+        </form>
       </RightSideDrawer>
     </div>
   );

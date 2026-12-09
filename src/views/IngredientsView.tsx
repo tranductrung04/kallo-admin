@@ -4,7 +4,6 @@ import { kalloApi } from '../api/client';
 import { formatDisplayError } from '../utils/errorMessage';
 import { Pencil, Plus, Search } from 'lucide-react';
 import { TablePagination } from '../components/TablePagination';
-import { formatShortId } from '../utils/formatId';
 import { RightSideDrawer } from '../components/RightSideDrawer';
 import { Switch } from '../components/Switch';
 import { useI18n } from '../contexts/LanguageContext';
@@ -40,7 +39,7 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
   const [allergenFilter, setAllergenFilter] = useState<'ALL' | 'allergen' | 'safe'>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'active' | 'inactive'>('ALL');
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(8);
+  const [pageSize, setPageSize] = useState(7);
   const [pagedIngredients, setPagedIngredients] = useState<IngredientItem[]>([]);
   const [total, setTotal] = useState(ingredients.length);
   const [loading, setLoading] = useState(false);
@@ -289,18 +288,17 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
 
                 return (
                 <tr key={ing.id} className="hover:bg-surface-container-low/50">
-                  <td className="py-2.5 px-4 text-center font-bold text-xs text-outline tabular-nums whitespace-nowrap">
+                  <td className="py-2 px-4 text-center font-bold text-xs text-outline tabular-nums whitespace-nowrap">
                     {(safePage - 1) * pageSize + idx + 1}
                   </td>
-                  <td className="py-2.5 px-4">
+                  <td className="py-2 px-4">
                     <p className="font-bold text-on-surface">{ing.name}</p>
-                    <p className="text-xs font-mono text-primary dark:text-primary-fixed-dim font-semibold" title={ing.id}>#{formatShortId(ing.id)}</p>
                   </td>
-                  <td className="py-2.5 px-4 text-on-surface-variant font-medium">
+                  <td className="py-2 px-4 text-on-surface-variant font-medium">
                     {translateDomainLabel(ing.group, lang)}
                   </td>
-                  <td className="py-2.5 px-4 font-extrabold tabular-nums">{ing.kcal} kcal</td>
-                  <td className="py-2.5 px-4">
+                  <td className="py-2 px-4 font-extrabold tabular-nums">{ing.kcal} kcal</td>
+                  <td className="py-2 px-4">
                     <div className="flex items-center justify-between text-[11px] font-bold tabular-nums mb-1">
                       <span className="text-sky-700 dark:text-sky-300">P {ing.protein}g</span>
                       <span className="text-amber-700 dark:text-amber-300">C {ing.carb}g</span>
@@ -312,7 +310,7 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
                       <div style={{ width: `${fPct}%` }} className="bg-rose-500" />
                     </div>
                   </td>
-                  <td className="py-2.5 px-4">
+                  <td className="py-2 px-4">
                     {ing.isAllergen ? (
                       <div className="flex flex-wrap gap-1">
                         {ing.allergens.map((a) => (
@@ -328,7 +326,7 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
                       <span className="text-xs text-outline">{t('common.none')}</span>
                     )}
                   </td>
-                  <td className="py-2.5 px-4 whitespace-nowrap">
+                  <td className="py-2 px-4 whitespace-nowrap">
                     <Switch
                       checked={ing.active}
                       onChange={async () => {
@@ -340,7 +338,7 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
                       uncheckedLabel={t('common.inactive')}
                     />
                   </td>
-                  <td className="py-2.5 px-5 text-right">
+                  <td className="py-2 px-5 text-right">
                     <button
                       type="button"
                       onClick={() => openEditDrawer(ing)}
@@ -373,7 +371,7 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
             setPageSize(size);
             setPage(1);
           }}
-          pageSizeOptions={[5, 8, 10, 20, 50]}
+          pageSizeOptions={[5, 7, 10, 20, 50]}
           itemLabel={t('ingredients.itemLabel')}
         />
       </div>

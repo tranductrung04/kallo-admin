@@ -498,7 +498,7 @@ export default function App() {
   const hydrateAll = useCallback(async () => {
     const results = await Promise.allSettled([
       kalloApi.getDashboard('7d'),
-      kalloApi.listUsers({ page: 1, pageSize: 50 }),
+      kalloApi.listUsers({ page: 1, pageSize: 50, includeAvatars: false }),
       kalloApi.listFoods({ page: 1, pageSize: 50, showHidden: true }),
       kalloApi.listSubmissions(),
       kalloApi.listIngredients(),

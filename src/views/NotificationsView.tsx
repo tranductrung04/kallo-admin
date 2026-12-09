@@ -729,45 +729,40 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                             {(page - 1) * pageSize + idx + 1}
                           </td>
                           <td className="py-2.5 px-4 max-w-md">
-                            <div className="flex items-start gap-3">
-                              <div className="w-9 h-9 rounded-xl bg-primary-fixed text-primary dark:text-primary-fixed-dim flex items-center justify-center shrink-0 mt-0.5">
-                                <Megaphone className="w-4 h-4" />
-                              </div>
-                              <div className="min-w-0">
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <span
-                                    className="text-[10px] font-mono font-bold text-outline"
-                                    title={item.id}
-                                  >
-                                    {formatShortId(item.id)}
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className="text-[10px] font-mono font-bold text-outline"
+                                  title={item.id}
+                                >
+                                  {formatShortId(item.id)}
+                                </span>
+                                {linkedTemplate && (
+                                  <span className="px-1.5 py-0.5 rounded bg-surface-container text-[10px] font-mono font-bold text-primary dark:text-primary-fixed-dim">
+                                    {linkedTemplate.code}
                                   </span>
-                                  {linkedTemplate && (
-                                    <span className="px-1.5 py-0.5 rounded bg-surface-container text-[10px] font-mono font-bold text-primary dark:text-primary-fixed-dim">
-                                      {linkedTemplate.code}
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="font-bold text-[13px] text-on-surface leading-snug mt-0.5">
-                                  {item.name}
-                                </p>
-                                <p className="text-[11.5px] text-on-surface-variant mt-0.5 line-clamp-1">
-                                  {item.titleVi} — {item.bodyVi}
-                                </p>
+                                )}
                               </div>
+                              <p className="font-bold text-[13px] text-on-surface leading-snug mt-0.5">
+                                {item.name}
+                              </p>
+                              <p className="text-[11.5px] text-on-surface-variant mt-0.5 line-clamp-1">
+                                {item.titleVi} — {item.bodyVi}
+                              </p>
                             </div>
                           </td>
 
                           <td className="py-2.5 px-4">
                             {item.audienceFilter.scope === 'ALL' ? (
-                              <span className="inline-flex px-2.5 py-1 rounded-lg bg-secondary-fixed text-on-secondary-fixed text-[11px] font-semibold">
+                              <span className="text-xs font-semibold text-on-surface">
                                 {t('notif.audAll')}
                               </span>
                             ) : (
-                              <div className="flex flex-wrap gap-1 max-w-[220px]">
+                              <div className="flex flex-wrap gap-x-2 gap-y-0.5 max-w-[220px]">
                                 {item.audienceFilter.platforms.map((p) => (
                                   <span
                                     key={p}
-                                    className="px-2 py-0.5 rounded bg-primary-fixed text-primary dark:text-primary-fixed-dim text-[10.5px] font-bold"
+                                    className="text-[11px] font-bold text-primary dark:text-primary-fixed-dim"
                                   >
                                     {p}
                                   </span>
@@ -775,7 +770,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                                 {item.audienceFilter.goals.map((g) => (
                                   <span
                                     key={g}
-                                    className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 text-[10.5px] font-bold"
+                                    className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300"
                                   >
                                     {goalLabel(g)}
                                   </span>
@@ -783,7 +778,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                                 {item.audienceFilter.appVersions.map((v) => (
                                   <span
                                     key={v}
-                                    className="px-2 py-0.5 rounded bg-surface-container-high text-on-surface text-[10.5px] font-mono font-bold"
+                                    className="text-[11px] font-mono font-bold text-on-surface"
                                   >
                                     v{v}
                                   </span>

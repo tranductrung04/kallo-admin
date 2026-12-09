@@ -3,7 +3,7 @@ import { ActivityCategory, ActivityTypeItem, GpsTrackingMode } from '../types/ka
 import { kalloApi } from '../api/client';
 import { formatDisplayError } from '../utils/errorMessage';
 import { ToastMessage } from '../components/Toast';
-import { ACTIVITY_CATEGORY_IMAGES, getActivityImage } from '../constants/activityImages';
+import { KALLO_ASSETS } from '../constants/assets';
 import { SafeImage } from '../components/SafeImage';
 import {
   Activity,
@@ -11,9 +11,7 @@ import {
   Calculator,
   Download,
   Dumbbell,
-  Flame,
   ImagePlus,
-  Navigation,
   Pencil,
   Plus,
   RotateCcw,
@@ -90,8 +88,6 @@ const CATEGORY_STYLE_MAP: Record<
   },
 };
 
-const CATEGORY_IMAGE_MAP: Record<ActivityCategory, string> = ACTIVITY_CATEGORY_IMAGES;
-
 export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
   activities,
   onSaveActivity,
@@ -104,7 +100,7 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
   const [groupFilter, setGroupFilter] = useState<'all' | ActivityCategory>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(7);
+  const [pageSize, setPageSize] = useState(6);
   const [pagedActivities, setPagedActivities] = useState<ActivityTypeItem[]>([]);
   const [total, setTotal] = useState(activities.length);
   const [loading, setLoading] = useState(false);
@@ -120,7 +116,6 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
   const [englishName, setEnglishName] = useState('');
   const [category, setCategory] = useState<ActivityCategory>('Chạy');
   const [imageUrl, setImageUrl] = useState('');
-  const [imageCustom, setImageCustom] = useState(false);
   const [displayOrder, setDisplayOrder] = useState(9);
   const [metLight, setMetLight] = useState('4.5');
   const [metModerate, setMetModerate] = useState('6.8');
@@ -172,15 +167,8 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
   const safePage = Math.min(page, totalPages);
 
   const stats = useMemo(() => {
-    const avgMet =
-      activities.length > 0
-        ? (activities.reduce((acc, a) => acc + a.metModerate, 0) / activities.length).toFixed(1)
-        : '0.0';
-    const gpsCount = activities.filter((a) => a.gpsMode !== 'none').length;
     return {
       total: activities.length,
-      avgMet,
-      gpsCount,
     };
   }, [activities]);
 
@@ -190,8 +178,7 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
     setName('');
     setEnglishName('');
     setCategory('Gym');
-    setImageUrl(CATEGORY_IMAGE_MAP['Gym']);
-    setImageCustom(false);
+    setImageUrl('');
     setDisplayOrder(activities.length + 1);
     setMetLight('3.5');
     setMetModerate('5.8');
@@ -207,8 +194,7 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
     setName(item.name);
     setEnglishName(item.englishName);
     setCategory(item.category);
-    setImageUrl(getActivityImage(item.code, item.category, item.image));
-    setImageCustom(Boolean(item.image));
+    setImageUrl(item.image ?? '');
     setDisplayOrder(item.displayOrder);
     setMetLight(String(item.metLight));
     setMetModerate(String(item.metModerate));
@@ -234,7 +220,7 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
     }
 
     const styles = CATEGORY_STYLE_MAP[category];
-    const resolvedImage = imageUrl.trim() || CATEGORY_IMAGE_MAP[category];
+    const resolvedImage = imageUrl.trim() || undefined;
     const nextItem: ActivityTypeItem = editing
       ? {
           ...editing,
@@ -344,8 +330,8 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
         </div>
       </div>
 
-      {/* 4 KPI Cards */}
-      <div className="shrink-0 grid grid-cols-2 xl:grid-cols-4 gap-3">
+      {/* 2 KPI Cards */}
+      <div className="shrink-0 grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-on-surface-variant">{t('activities.kpiTotal')}</span>
@@ -366,28 +352,6 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
           </div>
           <p className="text-xl font-extrabold text-on-surface mt-1">{t('activities.kpiPopularVal')}</p>
           <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">{t('activities.kpiPopularSub')}</p>
-        </div>
-
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-on-surface-variant">{t('activities.kpiAvgMet')}</span>
-            <span className="w-8 h-8 rounded-xl bg-secondary-fixed text-primary dark:text-primary-fixed-dim flex items-center justify-center">
-              <Flame className="w-4 h-4" />
-            </span>
-          </div>
-          <p className="text-xl font-extrabold text-on-surface mt-1 tabular-nums">{stats.avgMet} METs</p>
-          <p className="text-[11px] font-semibold text-on-surface-variant mt-0.5">{t('activities.kpiAvgMetSub')}</p>
-        </div>
-
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-on-surface-variant">{t('activities.kpiGps')}</span>
-            <span className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400 flex items-center justify-center">
-              <Navigation className="w-4 h-4" />
-            </span>
-          </div>
-          <p className="text-xl font-extrabold text-on-surface mt-1 tabular-nums">{stats.gpsCount}</p>
-          <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">{t('activities.kpiGpsSub')}</p>
         </div>
       </div>
 
@@ -466,7 +430,6 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
                 <th className="py-2.5 px-3 text-right">{t('activities.colMetLight')}</th>
                 <th className="py-2.5 px-3 text-right text-primary dark:text-primary-fixed-dim">{t('activities.colMetMod')}</th>
                 <th className="py-2.5 px-3 text-right">{t('activities.colMetVig')}</th>
-                <th className="py-2.5 px-3 text-center">{t('activities.colOrder')}</th>
                 <th className="py-2.5 px-4">{t('common.status')}</th>
                 <th className="py-2.5 px-5 text-right">{t('common.actions')}</th>
               </tr>
@@ -474,7 +437,7 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
             <tbody className="divide-y divide-outline-variant/25 text-xs">
               {pagedActivities.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="py-12 text-center text-on-surface-variant">
+                  <td colSpan={9} className="py-12 text-center text-on-surface-variant">
                     {t('activities.empty')}
                   </td>
                 </tr>
@@ -490,8 +453,10 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
                     <td className="py-2 px-4 min-w-[220px]">
                       <div className="flex items-center gap-3">
                         <SafeImage
-                          src={getActivityImage(item.code, item.category, item.image)}
+                          src={item.image}
                           alt={lang === 'en' && item.englishName ? item.englishName : item.name}
+                          fallbackSrc={KALLO_ASSETS.activityPlaceholder}
+                          fallbackImgClassName="w-9 h-9 rounded-xl object-contain p-1.5 bg-surface-container-low shrink-0 border border-outline-variant/40"
                           className="w-9 h-9 rounded-xl object-cover shrink-0 border border-outline-variant/40 bg-surface-container-low"
                           fallbackText={(lang === 'en' && item.englishName ? item.englishName : item.name).slice(0, 2).toUpperCase()}
                           fallbackClassName={`${item.iconBg} ${item.iconColor} text-xs font-bold`}
@@ -512,16 +477,11 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
                     <td className="py-2 px-3 text-right font-semibold text-on-surface-variant tabular-nums">
                       {item.metLight.toFixed(1)}
                     </td>
-                    <td className="py-2 px-3 text-right tabular-nums">
-                      <span className="inline-flex px-2 py-0.5 rounded-lg bg-primary-fixed text-primary dark:text-primary-fixed-dim font-extrabold">
-                        {item.metModerate.toFixed(1)}
-                      </span>
+                    <td className="py-2 px-3 text-right font-extrabold text-primary dark:text-primary-fixed-dim tabular-nums">
+                      {item.metModerate.toFixed(1)}
                     </td>
                     <td className="py-2 px-3 text-right font-semibold text-tertiary tabular-nums">
                       {item.metVigorous.toFixed(1)}
-                    </td>
-                    <td className="py-2 px-3 text-center font-bold text-on-surface tabular-nums">
-                      {item.displayOrder}
                     </td>
                     <td className="py-2 px-4 whitespace-nowrap">
                       <Switch
@@ -561,7 +521,7 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
             setPageSize(size);
             setPage(1);
           }}
-          pageSizeOptions={[5, 7, 10, 20, 50]}
+          pageSizeOptions={[5, 6, 10, 20, 50]}
           itemLabel={t('activities.itemLabel')}
         />
       </div>
@@ -651,11 +611,7 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
                 required
                 value={category}
                 onChange={(e) => {
-                  const nextCat = e.target.value as ActivityCategory;
-                  setCategory(nextCat);
-                  if (!imageCustom) {
-                    setImageUrl(CATEGORY_IMAGE_MAP[nextCat]);
-                  }
+                  setCategory(e.target.value as ActivityCategory);
                 }}
                 className="w-full h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-lowest text-on-surface text-xs font-bold focus:outline-none focus:border-primary"
               >
@@ -683,8 +639,10 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
             <label className="block text-xs font-bold text-on-surface mb-1">{t('activities.imageLabel')}</label>
             <div className="flex items-center gap-3">
               <SafeImage
-                src={getActivityImage(code, category, imageUrl)}
+                src={imageUrl}
                 alt={name || t('activities.imageLabel')}
+                fallbackSrc={KALLO_ASSETS.activityPlaceholder}
+                fallbackImgClassName="w-12 h-12 rounded-xl object-contain p-2 bg-surface-container-low shrink-0 border border-outline-variant"
                 className="w-12 h-12 rounded-xl object-cover shrink-0 border border-outline-variant bg-surface-container-low"
                 fallbackText={(name || category).slice(0, 2).toUpperCase()}
                 fallbackClassName="bg-primary-fixed text-primary dark:text-primary-fixed-dim text-xs font-bold"
@@ -694,7 +652,6 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
                 value={imageUrl}
                 onChange={(e) => {
                   setImageUrl(e.target.value);
-                  setImageCustom(true);
                 }}
                 placeholder={t('activities.imagePlaceholder')}
                 className="flex-1 h-10 px-3 rounded-xl border border-outline-variant text-xs focus:outline-none focus:border-primary"
@@ -713,7 +670,6 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
                     reader.onload = () => {
                       if (typeof reader.result === 'string') {
                         setImageUrl(reader.result);
-                        setImageCustom(true);
                       }
                     };
                     reader.readAsDataURL(file);
