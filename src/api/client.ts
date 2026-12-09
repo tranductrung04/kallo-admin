@@ -36,7 +36,10 @@ import {
 } from '../types/kallo';
 import {
   AuthUserProfile,
+  buildAdminFoodPayload,
   buildApiUrl,
+  buildCreateActivityTypePayload,
+  buildUpdateActivityTypePayload,
   extractSpringErrorMessage,
   normalizeActivityTypeItem,
   normalizeAdminAuditLogItem,
@@ -665,6 +668,7 @@ export const kalloApi = {
     category?: string;
     source?: string;
     showHidden?: boolean;
+    hasImage?: boolean;
     page?: number;
     pageSize?: number;
   }): Promise<FoodsListResponse> => {
@@ -672,9 +676,11 @@ export const kalloApi = {
     if (params?.search?.trim()) qs.set('q', params.search.trim());
     const category = normalizeEnumFilter(params?.category);
     if (category) qs.set('category', category);
-    const source = normalizeEnumFilter(params?.source);
-    if (source) qs.set('source', source);
+    const rawSource = normalizeEnumFilter(params?.source);
+    const source = rawSource === 'BARCODE' ? 'OFF' : rawSource;
+    if (source === 'SYSTEM' || source === 'OFF') qs.set('source', source);
     qs.set('visibility', params?.showHidden ? 'ALL' : 'ACTIVE');
+    if (typeof params?.hasImage === 'boolean') qs.set('hasImage', String(params.hasImage));
     qs.set('page', String(toZeroBasedPage(params?.page)));
     qs.set('size', String(params?.pageSize ?? 50));
     const query = qs.toString();
@@ -695,16 +701,64 @@ export const kalloApi = {
     const raw = await requestRaw<unknown>(`/admin/foods/${normalizeIdForPath(id)}`);
     return { food: normalizeFoodItem(normalizeEntityResult<unknown>(raw, ['food', 'item'])) };
   },
-  createFood: async (food: Partial<FoodItem> & { asDraft?: boolean }) => {
-    const raw = await requestRaw<unknown>('/admin/foods', { method: 'POST', body: JSON.stringify(food) });
-    return { food: normalizeFoodItem(normalizeEntityResult<unknown>(raw, ['food', 'item'])) };
-  },
-  updateFood: async (id: string, food: Partial<FoodItem> & { asDraft?: boolean }) => {
-    const raw = await requestRaw<unknown>(`/admin/foods/${normalizeIdForPath(id)}`, {
-      method: 'PUT',
-      body: JSON.stringify(food),
+  createFood: async (
+    food: Partial<FoodItem> & { asDraft?: boolean },
+    options?: { imageUrl?: string | null }
+  ) => {
+    const payload = buildAdminFoodPayload(food, {
+      includeVersion: false,
+      ...(options && 'imageUrl' in options ? { imageUrl: options.imageUrl } : {}),
+    });
+    const raw = await requestRaw<unknown>('/admin/foods', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     });
     return { food: normalizeFoodItem(normalizeEntityResult<unknown>(raw, ['food', 'item'])) };
+  },
+  updateFood: async (
+    id: string,
+    food: Partial<FoodItem> & { asDraft?: boolean },
+    options?: { imageUrl?: string | null }
+  ) => {
+    const encodedId = normalizeIdForPath(id);
+    let version = typeof food.version === 'number' ? food.version : undefined;
+    if (version === undefined) {
+      const current = await requestRaw<unknown>(`/admin/foods/${encodedId}`);
+      const entity = normalizeEntityResult<Record<string, unknown>>(current, ['food', 'item']);
+      version = typeof entity?.version === 'number' ? entity.version : 0;
+    }
+    const payload = buildAdminFoodPayload(
+      { ...food, version },
+      {
+        includeVersion: true,
+        ...(options && 'imageUrl' in options ? { imageUrl: options.imageUrl } : {}),
+      }
+    );
+    const raw = await requestRaw<unknown>(`/admin/foods/${encodedId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    return { food: normalizeFoodItem(normalizeEntityResult<unknown>(raw, ['food', 'item'])) };
+  },
+  uploadFoodImage: async (id: string, file: File): Promise<{ food: FoodItem }> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const raw = await requestRaw<unknown>(`/admin/foods/${normalizeIdForPath(id)}/image`, {
+      method: 'POST',
+      body: formData,
+    });
+    return { food: normalizeFoodItem(normalizeEntityResult<unknown>(raw, ['food', 'item'])) };
+  },
+  deleteFoodImage: async (id: string): Promise<void> => {
+    await requestRaw<void>(`/admin/foods/${normalizeIdForPath(id)}/image`, {
+      method: 'DELETE',
+    });
+  },
+  getSubmission: async (id: string): Promise<{ submission: FoodSubmission }> => {
+    const raw = await requestRaw<unknown>(`/admin/food-submissions/${normalizeIdForPath(id)}`);
+    return {
+      submission: normalizeFoodSubmission(normalizeEntityResult<unknown>(raw, ['submission', 'item'])),
+    };
   },
   toggleFoodVisibility: async (id: string, hidden?: boolean) => {
     const encodedId = normalizeIdForPath(id);
@@ -861,16 +915,60 @@ export const kalloApi = {
       totalPages: paged.totalPages,
     };
   },
-  createActivity: async (item: Partial<ActivityTypeItem>) => {
-    const raw = await requestRaw<unknown>('/admin/activity-types', { method: 'POST', body: JSON.stringify(item) });
-    return { item: normalizeActivityTypeItem(normalizeEntityResult<unknown>(raw, ['item', 'activityType'])) };
+  getActivity: async (code: string): Promise<{ item: ActivityTypeItem }> => {
+    const raw = await requestRaw<unknown>(`/admin/activity-types/${normalizeIdForPath(code)}`);
+    return {
+      item: normalizeActivityTypeItem(normalizeEntityResult<unknown>(raw, ['item', 'activityType'])),
+    };
   },
-  updateActivity: async (id: string, item: Partial<ActivityTypeItem>) => {
-    const raw = await requestRaw<unknown>(`/admin/activity-types/${normalizeIdForPath(id)}`, {
-      method: 'PUT',
-      body: JSON.stringify(item),
+  createActivity: async (
+    item: Partial<ActivityTypeItem>,
+    options?: { imageUrl?: string | null }
+  ) => {
+    const payload = buildCreateActivityTypePayload(item, options);
+    const raw = await requestRaw<unknown>('/admin/activity-types', {
+      method: 'POST',
+      body: JSON.stringify(payload),
     });
     return { item: normalizeActivityTypeItem(normalizeEntityResult<unknown>(raw, ['item', 'activityType'])) };
+  },
+  updateActivity: async (
+    code: string,
+    item: Partial<ActivityTypeItem>,
+    options?: { imageUrl?: string | null; reason?: string; confirmLargeChange?: boolean }
+  ) => {
+    const encodedCode = normalizeIdForPath(code);
+    let version = typeof item.version === 'number' ? item.version : undefined;
+    if (version === undefined) {
+      const current = await requestRaw<unknown>(`/admin/activity-types/${encodedCode}`);
+      const entity = normalizeEntityResult<Record<string, unknown>>(current, ['item', 'activityType']);
+      version = typeof entity?.version === 'number' ? entity.version : 0;
+    }
+    const payload = buildUpdateActivityTypePayload(item, {
+      version,
+      ...(options && 'imageUrl' in options ? { imageUrl: options.imageUrl } : {}),
+      reason: options?.reason,
+      confirmLargeChange: options?.confirmLargeChange,
+    });
+    const raw = await requestRaw<unknown>(`/admin/activity-types/${encodedCode}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    return { item: normalizeActivityTypeItem(normalizeEntityResult<unknown>(raw, ['item', 'activityType'])) };
+  },
+  uploadActivityImage: async (code: string, file: File): Promise<{ item: ActivityTypeItem }> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const raw = await requestRaw<unknown>(`/admin/activity-types/${normalizeIdForPath(code)}/image`, {
+      method: 'POST',
+      body: formData,
+    });
+    return { item: normalizeActivityTypeItem(normalizeEntityResult<unknown>(raw, ['item', 'activityType'])) };
+  },
+  deleteActivityImage: async (code: string): Promise<void> => {
+    await requestRaw<void>(`/admin/activity-types/${normalizeIdForPath(code)}/image`, {
+      method: 'DELETE',
+    });
   },
   toggleActivity: async (id: string) => {
     const encodedId = normalizeIdForPath(id);

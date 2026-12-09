@@ -1,8 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildAdminFoodPayload,
   buildApiUrl,
+  buildCreateActivityTypePayload,
+  buildUpdateActivityTypePayload,
   extractSpringErrorMessage,
+  fromBackendMealTypes,
+  normalizeActivityTypeItem,
   normalizeAdminAuditLogItem,
   normalizeAdminBadgeRecipient,
   normalizeAdminBadgeStats,
@@ -16,6 +21,8 @@ import {
   normalizeBadgeItem,
   normalizeChronicConditionItem,
   normalizeEntityResult,
+  normalizeFoodItem,
+  normalizeFoodSubmission,
   normalizeGamificationOverview,
   normalizeKalloUser,
   normalizeListResult,
@@ -27,6 +34,8 @@ import {
   normalizePushCampaignItem,
   normalizeUserSession,
   toBackendActivityCategory,
+  toBackendFoodCategory,
+  toBackendMealTypes,
   unwrapSpringPayload,
 } from './springAdapter';
 import {
@@ -674,4 +683,190 @@ test('toBackendActivityCategory maps Vietnamese labels and backend enums cleanly
   assert.equal(toBackendActivityCategory('ALL'), undefined);
   assert.equal(toBackendActivityCategory(''), undefined);
   assert.equal(toBackendActivityCategory(undefined), undefined);
+});
+
+test('extractSpringErrorMessage parses kallo-backend ApiResponseError nested error object and details', () => {
+  assert.equal(
+    extractSpringErrorMessage(
+      {
+        success: false,
+        data: null,
+        error: { code: 'UNSUPPORTED_IMAGE_TYPE', message: 'Only JPEG and PNG image formats are supported' },
+      },
+      400
+    ),
+    'Only JPEG and PNG image formats are supported'
+  );
+  assert.equal(
+    extractSpringErrorMessage(
+      {
+        success: false,
+        data: null,
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'Validation failed',
+          details: { imageUrl: 'must be HTTP(S)' },
+        },
+      },
+      400
+    ),
+    'imageUrl: must be HTTP(S)'
+  );
+});
+
+test('normalizeFoodItem, normalizeFoodSubmission, and normalizeActivityTypeItem preserve imageUrl and version', () => {
+  const food = normalizeFoodItem({
+    id: 'food-1',
+    name: 'Phở bò',
+    category: 'NOODLE',
+    source: 'SYSTEM',
+    nutritionMode: 'MANUAL',
+    defaultServingName: '1 tô',
+    defaultServingGrams: 500,
+    caloriesPer100g: 90,
+    proteinPer100g: 6.5,
+    carbsPer100g: 11,
+    fatPer100g: 2.1,
+    sugarPer100g: 1.2,
+    fiberPer100g: 0.8,
+    suitableMealTypes: ['BREAKFAST', 'LUNCH'],
+    referencePriceVnd: 55000,
+    imageUrl: 'http://localhost:9000/kallo/foods/system/food-1/abc.jpg?X-Amz-Signature=xyz',
+    isVerified: true,
+    hidden: false,
+    version: 4,
+    ingredients: [
+      { ingredientId: 'ing-1', ingredientName: 'Bánh phở', quantityGrams: 200, caloriesPer100g: 110 },
+    ],
+    updatedAt: '2026-12-09T10:00:00Z',
+  });
+
+  assert.equal(food.version, 4);
+  assert.equal(food.sugarPer100g, 1.2);
+  assert.equal(food.nutritionMode, 'MANUAL');
+  assert.equal(food.isVerified, true);
+  assert.deepEqual(food.meals, ['Sáng', 'Trưa']);
+  assert.equal(food.image, 'http://localhost:9000/kallo/foods/system/food-1/abc.jpg?X-Amz-Signature=xyz');
+  assert.equal(food.ingredients[0]?.name, 'Bánh phở');
+  assert.equal(food.ingredients[0]?.grams, 200);
+
+  const sub = normalizeFoodSubmission({
+    id: 'sub-1',
+    userId: 'u-1',
+    userDisplayName: 'Minh',
+    status: 'PENDING',
+    snapshot: {
+      name: 'Bún riêu',
+      category: 'NOODLE',
+      defaultServingName: '1 tô',
+      defaultServingGrams: 450,
+      caloriesPer100g: 105,
+      proteinPer100g: 7,
+      carbsPer100g: 12,
+      fatPer100g: 3,
+      imageUrl: 'foods/u-1/f-1/raw.jpg',
+      resolvedImageUrl: 'http://localhost:9000/kallo/foods/u-1/f-1/raw.jpg?sig=1',
+      ingredients: [{ name: 'Bún tươi' }, { name: 'Cua đồng' }],
+    },
+    createdAt: '2026-12-09T09:00:00Z',
+  });
+
+  assert.equal(sub.foodName, 'Bún riêu');
+  assert.equal(sub.image, 'http://localhost:9000/kallo/foods/u-1/f-1/raw.jpg?sig=1');
+  assert.deepEqual(sub.ingredients, ['Bún tươi', 'Cua đồng']);
+
+  const act = normalizeActivityTypeItem({
+    code: 'RUN_8KMH',
+    nameVi: 'Chạy bộ 8 km/h',
+    category: 'RUNNING',
+    metLight: 6.0,
+    metModerate: 8.3,
+    metVigorous: 11.0,
+    hasDistance: true,
+    sortOrder: 2,
+    active: true,
+    imageUrl: 'http://localhost:9000/kallo/activities/system/run_8kmh/seed.jpg?sig=1',
+    core: true,
+    usageCount: 18,
+    version: 3,
+  });
+
+  assert.equal(act.version, 3);
+  assert.equal(act.core, true);
+  assert.equal(act.usageCount, 18);
+  assert.equal(act.gpsMode, 'gps');
+  assert.equal(act.image, 'http://localhost:9000/kallo/activities/system/run_8kmh/seed.jpg?sig=1');
+});
+
+test('food and activity payload builders map enums, strip data/blob URLs, and preserve empty string clear signal', () => {
+  assert.equal(toBackendFoodCategory('Món nước'), 'NOODLE');
+  assert.equal(toBackendFoodCategory('SEAFOOD'), 'SEAFOOD');
+  assert.deepEqual(toBackendMealTypes(['Sáng', 'Tối']), ['BREAKFAST', 'DINNER']);
+  assert.deepEqual(fromBackendMealTypes(['BREAKFAST', 'SNACK']), ['Sáng', 'Bữa phụ']);
+
+  const createFood = buildAdminFoodPayload({
+    name: 'Phở gà',
+    category: 'Món nước',
+    portionLabel: '1 tô',
+    portionGrams: 400,
+    kcalPer100g: 95,
+    proteinPer100g: 8,
+    carbPer100g: 10,
+    fatPer100g: 2.5,
+    sugarPer100g: 1,
+    fiberPer100g: 0.5,
+    meals: ['Sáng'],
+    image: 'data:image/png;base64,iVBORw0KGgo=',
+    version: 2,
+  });
+  assert.equal(createFood.category, 'NOODLE');
+  assert.deepEqual(createFood.suitableMealTypes, ['BREAKFAST']);
+  assert.equal(createFood.imageUrl, null);
+  assert.equal('version' in createFood, false);
+
+  const clearFoodImage = buildAdminFoodPayload(
+    { name: 'Phở gà', category: 'NOODLE', portionLabel: '1 tô', portionGrams: 400, version: 5 },
+    { includeVersion: true, imageUrl: '' }
+  );
+  assert.equal(clearFoodImage.version, 5);
+  assert.equal(clearFoodImage.imageUrl, '');
+
+  const createAct = buildCreateActivityTypePayload({
+    code: 'pilates_flow',
+    name: 'Pilates',
+    category: 'Thân và tâm',
+    metLight: 0,
+    metModerate: 3.55,
+    metVigorous: 5.0,
+    gpsMode: 'none',
+    displayOrder: 15,
+    image: 'blob:http://localhost:3000/123',
+  });
+  assert.equal(createAct.code, 'PILATES_FLOW');
+  assert.equal(createAct.category, 'MIND_BODY');
+  assert.equal(createAct.metLight, null);
+  assert.equal(createAct.metModerate, 3.6);
+  assert.equal(createAct.hasDistance, false);
+  assert.equal(createAct.imageUrl, null);
+
+  const updateAct = buildUpdateActivityTypePayload(
+    {
+      name: 'Chạy bộ',
+      category: 'Chạy',
+      metLight: 6,
+      metModerate: 8.3,
+      metVigorous: 11,
+      gpsMode: 'gps',
+      displayOrder: 2,
+    },
+    { version: 7, imageUrl: 'https://cdn.example.com/run.png' }
+  );
+  assert.equal(updateAct.version, 7);
+  assert.equal(updateAct.imageUrl, 'https://cdn.example.com/run.png');
+
+  const clearAct = buildUpdateActivityTypePayload(
+    { name: 'Chạy bộ', category: 'Chạy', metModerate: 8.3, gpsMode: 'gps', displayOrder: 2 },
+    { version: 8, imageUrl: '' }
+  );
+  assert.equal(clearAct.imageUrl, '');
 });

@@ -20,6 +20,8 @@ const TECHNICAL_PATTERNS: RegExp[] = [
   /^Conflict$/i,
   /^Unprocessable Entity$/i,
   /^Too Many Requests$/i,
+  /^Payload Too Large$/i,
+  /^Payload is too large$/i,
   /^No message available$/i,
   /^No static resource\b/i,
   /^Bad credentials$/i,
@@ -76,6 +78,10 @@ export function formatDisplayError(
 
     if (err.status === 429) {
       return hasCustomMessage ? rawMsg : t('err.tooManyRequests');
+    }
+
+    if (err.status === 413) {
+      return hasCustomMessage ? rawMsg : t('err.payloadTooLarge');
     }
 
     if (err.status === 502 || err.status === 503 || err.status === 504) {

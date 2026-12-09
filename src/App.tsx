@@ -58,7 +58,7 @@ import { ActivitiesView } from './views/ActivitiesView';
 import { BadgesView } from './views/BadgesView';
 import { ConditionsView } from './views/ConditionsView';
 import { DashboardView } from './views/DashboardView';
-import { FoodFormView } from './views/FoodFormView';
+import { FoodFormView, SaveFoodOptions } from './views/FoodFormView';
 import { FoodImportView } from './views/FoodImportView';
 import { FoodReviewView } from './views/FoodReviewView';
 import { FoodsView } from './views/FoodsView';
@@ -187,20 +187,30 @@ interface FoodEditRouteProps {
   foods: FoodItem[];
   ingredients: IngredientItem[];
   onCancel: () => void;
-  onSave: (food: FoodItem, asDraft: boolean) => void;
+  onImageChanged: (food: FoodItem) => void;
+  onNotify: (type: ToastMessage['type'], title: string, description?: string) => void;
+  onSave: (food: FoodItem, asDraft: boolean, options?: SaveFoodOptions) => Promise<void> | void;
 }
 
-function FoodEditRoute({ foods, ingredients, onCancel, onSave }: FoodEditRouteProps) {
+function FoodEditRoute({
+  foods,
+  ingredients,
+  onCancel,
+  onImageChanged,
+  onNotify,
+  onSave,
+}: FoodEditRouteProps) {
   const { foodId } = useParams<{ foodId: string }>();
   const matchedInState = foods.find((f) => normalizeEntityId(f.id) === normalizeEntityId(foodId ?? ''));
   const [fetchedFood, setFetchedFood] = useState<FoodItem | null>(null);
-  const [loading, setLoading] = useState(!matchedInState);
+  const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     if (!foodId) return;
-    setLoading(!matchedInState);
+    setFetchedFood(null);
+    setLoading(true);
     setNotFound(false);
     kalloApi
       .getFood(foodId)
@@ -219,9 +229,9 @@ function FoodEditRoute({ foods, ingredients, onCancel, onSave }: FoodEditRoutePr
     return () => {
       cancelled = true;
     };
-  }, [foodId, matchedInState]);
+  }, [foodId]);
 
-  const targetFood = matchedInState ?? fetchedFood;
+  const targetFood = fetchedFood ?? (loading ? null : matchedInState);
   if (loading && !targetFood) {
     return (
       <div className="p-8 text-center text-sm font-semibold text-on-surface-variant">
@@ -238,6 +248,11 @@ function FoodEditRoute({ foods, ingredients, onCancel, onSave }: FoodEditRoutePr
       editingFood={targetFood}
       availableIngredients={ingredients}
       onCancel={onCancel}
+      onImageChanged={(updated) => {
+        setFetchedFood(updated);
+        onImageChanged(updated);
+      }}
+      onNotify={onNotify}
       onSave={onSave}
     />
   );
@@ -247,13 +262,20 @@ interface SubmissionApproveRouteProps {
   submissions: FoodSubmission[];
   ingredients: IngredientItem[];
   onCancel: () => void;
-  onSave: (food: FoodItem, asDraft: boolean, submissionId: string) => void;
+  onNotify: (type: ToastMessage['type'], title: string, description?: string) => void;
+  onSave: (
+    food: FoodItem,
+    asDraft: boolean,
+    submissionId: string,
+    options?: SaveFoodOptions
+  ) => Promise<void> | void;
 }
 
 function SubmissionApproveRoute({
   submissions,
   ingredients,
   onCancel,
+  onNotify,
   onSave,
 }: SubmissionApproveRouteProps) {
   const { submissionId } = useParams<{ submissionId: string }>();
@@ -267,8 +289,10 @@ function SubmissionApproveRoute({
       key={sub.id}
       editingFood={draftFood}
       availableIngredients={ingredients}
+      isSubmissionDraft
       onCancel={onCancel}
-      onSave={(food, asDraft) => onSave(food, asDraft, sub.id)}
+      onNotify={onNotify}
+      onSave={(food, asDraft, options) => onSave(food, asDraft, sub.id, options)}
     />
   );
 }
@@ -713,6 +737,7 @@ export default function App() {
       category: string;
       source: string;
       showHidden: boolean;
+      hasImage?: boolean;
       page: number;
       pageSize: number;
     }) => {
@@ -839,8 +864,17 @@ export default function App() {
     [navigate]
   );
 
+  const handleFoodImageChanged = useCallback((updatedFood: FoodItem) => {
+    setFoods((prev) => prev.map((f) => (f.id === updatedFood.id ? updatedFood : f)));
+  }, []);
+
   const handleSaveFood = useCallback(
-    async (food: FoodItem, asDraft: boolean, submissionId?: string) => {
+    async (
+      food: FoodItem,
+      asDraft: boolean,
+      submissionId?: string,
+      options?: SaveFoodOptions
+    ) => {
       try {
         let saved: FoodItem;
         if (submissionId) {
@@ -854,11 +888,28 @@ export default function App() {
         } else {
           const exists = foods.some((f) => normalizeEntityId(f.id) === normalizeEntityId(food.id));
           if (exists) {
-            const res = await kalloApi.updateFood(food.id, { ...food, asDraft });
+            const res = await kalloApi.updateFood(
+              food.id,
+              { ...food, asDraft },
+              options && 'imageUrlOverride' in options ? { imageUrl: options.imageUrlOverride } : undefined
+            );
             saved = res.food;
           } else {
-            const res = await kalloApi.createFood({ ...food, asDraft });
+            const res = await kalloApi.createFood(
+              { ...food, asDraft },
+              {
+                imageUrl: options?.pendingImageFile ? null : options?.imageUrlOverride,
+              }
+            );
             saved = res.food;
+            if (options?.pendingImageFile) {
+              try {
+                const uploaded = await kalloApi.uploadFoodImage(saved.id, options.pendingImageFile);
+                saved = uploaded.food;
+              } catch (uploadErr) {
+                notify('warning', t('image.pendingUploadFailed'), formatDisplayError(uploadErr, t));
+              }
+            }
           }
         }
         setFoods((prev) => {
@@ -1031,21 +1082,58 @@ export default function App() {
   const activitiesElement = (
     <ActivitiesView
       activities={activities}
-      onSaveActivity={async (item, isNew) => {
+      onSaveActivity={async (item, isNew, options) => {
         try {
-          const res = isNew
-            ? await kalloApi.createActivity(item)
-            : await kalloApi.updateActivity(item.id, item);
+          let savedItem: ActivityTypeItem;
+          if (isNew) {
+            const res = await kalloApi.createActivity(item, {
+              imageUrl: options?.pendingImageFile ? null : options?.imageUrlOverride,
+            });
+            savedItem = res.item;
+            if (options?.pendingImageFile) {
+              try {
+                const uploaded = await kalloApi.uploadActivityImage(
+                  savedItem.code,
+                  options.pendingImageFile
+                );
+                savedItem = uploaded.item;
+              } catch (uploadErr) {
+                notify('warning', t('image.pendingUploadFailed'), formatDisplayError(uploadErr, t));
+              }
+            }
+          } else {
+            const res = await kalloApi.updateActivity(
+              item.code || item.id,
+              item,
+              options && 'imageUrlOverride' in options
+                ? { imageUrl: options.imageUrlOverride }
+                : undefined
+            );
+            savedItem = res.item;
+          }
           setActivities((prev) =>
-            isNew ? [res.item, ...prev] : prev.map((a) => (a.id === res.item.id ? res.item : a))
+            isNew
+              ? [savedItem, ...prev]
+              : prev.map((a) =>
+                  a.code === savedItem.code || a.id === savedItem.id ? savedItem : a
+                )
           );
           notify(
             'success',
-            isNew ? t('toast.actAdded', { name: res.item.name }) : t('toast.actUpdated', { name: res.item.name })
+            isNew ? t('toast.actAdded', { name: savedItem.name }) : t('toast.actUpdated', { name: savedItem.name })
           );
+          return true;
         } catch (err) {
           showApiError(err);
+          return false;
         }
+      }}
+      onActivityImageChanged={(updatedItem) => {
+        setActivities((prev) =>
+          prev.map((a) =>
+            a.code === updatedItem.code || a.id === updatedItem.id ? updatedItem : a
+          )
+        );
       }}
       onToggleActive={async (id) => {
         try {
@@ -1216,7 +1304,8 @@ export default function App() {
                 editingFood={null}
                 availableIngredients={ingredients}
                 onCancel={() => navigate(getPathForRoute('foods'))}
-                onSave={(food, asDraft) => handleSaveFood(food, asDraft)}
+                onNotify={notify}
+                onSave={(food, asDraft, options) => handleSaveFood(food, asDraft, undefined, options)}
               />
             }
           />
@@ -1269,7 +1358,10 @@ export default function App() {
                 submissions={submissions}
                 ingredients={ingredients}
                 onCancel={() => navigate(getPathForRoute('food-review'))}
-                onSave={(food, asDraft, subId) => handleSaveFood(food, asDraft, subId)}
+                onNotify={notify}
+                onSave={(food, asDraft, subId, options) =>
+                  handleSaveFood(food, asDraft, subId, options)
+                }
               />
             }
           />
@@ -1280,7 +1372,9 @@ export default function App() {
                 foods={foods}
                 ingredients={ingredients}
                 onCancel={() => navigate(getPathForRoute('foods'))}
-                onSave={(food, asDraft) => handleSaveFood(food, asDraft)}
+                onImageChanged={handleFoodImageChanged}
+                onNotify={notify}
+                onSave={(food, asDraft, options) => handleSaveFood(food, asDraft, undefined, options)}
               />
             }
           />
@@ -1291,7 +1385,9 @@ export default function App() {
                 foods={foods}
                 ingredients={ingredients}
                 onCancel={() => navigate(getPathForRoute('foods'))}
-                onSave={(food, asDraft) => handleSaveFood(food, asDraft)}
+                onImageChanged={handleFoodImageChanged}
+                onNotify={notify}
+                onSave={(food, asDraft, options) => handleSaveFood(food, asDraft, undefined, options)}
               />
             }
           />

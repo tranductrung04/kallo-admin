@@ -1,27 +1,37 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowLeft, Search, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, ImagePlus, Loader2, Search, Trash2 } from 'lucide-react';
 import { FoodIngredientLine, FoodItem, FoodSource, IngredientItem, MealTime } from '../types/kallo';
 import { SafeImage } from '../components/SafeImage';
 import { KALLO_ASSETS } from '../constants/assets';
 import { useI18n } from '../contexts/LanguageContext';
 import { translateDomainLabel } from '../utils/i18n';
+import { kalloApi } from '../api/client';
+import { BACKEND_FOOD_CATEGORIES, toBackendFoodCategory } from '../api/springAdapter';
+import { formatDisplayError } from '../utils/errorMessage';
+import { ToastMessage } from '../components/Toast';
+import {
+  ACCEPTED_IMAGE_INPUT,
+  IMAGE_VALIDATION_ERROR_KEYS,
+  isValidHttpImageUrl,
+  validateImageFile,
+} from '../utils/imageUpload';
+
+export interface SaveFoodOptions {
+  pendingImageFile?: File | null;
+  imageUrlOverride?: string | null;
+}
 
 interface FoodFormViewProps {
   editingFood: FoodItem | null;
   availableIngredients: IngredientItem[];
+  isSubmissionDraft?: boolean;
   onCancel: () => void;
-  onSave: (food: FoodItem, asDraft: boolean) => void;
+  onImageChanged?: (food: FoodItem) => void;
+  onNotify?: (type: ToastMessage['type'], title: string, description?: string) => void;
+  onSave: (food: FoodItem, asDraft: boolean, options?: SaveFoodOptions) => Promise<void> | void;
 }
 
-const FOOD_CATEGORIES = [
-  'Món nước',
-  'Món chính / Cơm',
-  'Món canh',
-  'Eat Clean / Healthy',
-  'Khai vị / Ăn nhẹ',
-  'Ăn nhanh / Bánh mì',
-  'Rau xào / Luộc',
-];
+const FOOD_CATEGORIES = [...BACKEND_FOOD_CATEGORIES];
 
 const MEAL_OPTIONS: MealTime[] = ['Sáng', 'Trưa', 'Tối', 'Bữa phụ'];
 const ALLERGEN_OPTIONS = ['Đậu phộng', 'Hải sản giáp xác', 'Gluten', 'Sữa bò / Lactose', 'Trứng', 'Đậu nành', 'Cá'];
@@ -29,13 +39,20 @@ const ALLERGEN_OPTIONS = ['Đậu phộng', 'Hải sản giáp xác', 'Gluten', 
 export const FoodFormView: React.FC<FoodFormViewProps> = ({
   editingFood,
   availableIngredients,
+  isSubmissionDraft = false,
   onCancel,
+  onImageChanged,
+  onNotify,
   onSave,
 }) => {
   const { lang, t, numberLocale } = useI18n();
+  const isPersistedFood = Boolean(editingFood && !isSubmissionDraft);
+  const [currentVersion, setCurrentVersion] = useState<number | undefined>(editingFood?.version);
   const [name, setName] = useState(editingFood?.name ?? '');
   const [englishName, setEnglishName] = useState(editingFood?.englishName ?? '');
-  const [category, setCategory] = useState(editingFood?.category ?? 'Món nước');
+  const [category, setCategory] = useState(
+    editingFood?.category ? toBackendFoodCategory(editingFood.category) : 'NOODLE'
+  );
   const [source, setSource] = useState<FoodSource>(editingFood?.source ?? 'system');
   const [barcode, setBarcode] = useState(editingFood?.barcode ?? '');
   const [priceStr, setPriceStr] = useState(editingFood?.price !== undefined ? String(editingFood.price) : '');
@@ -51,10 +68,28 @@ export const FoodFormView: React.FC<FoodFormViewProps> = ({
   const [fiber100, setFiber100] = useState<number>(editingFood?.fiberPer100g ?? 0);
   const [sodium100, setSodium100] = useState<number>(editingFood?.sodiumPer100g ?? 0);
 
-  const [imagePreview, setImagePreview] = useState(editingFood?.image ?? '');
+  const [imageUrl, setImageUrl] = useState(editingFood?.image ?? '');
+  const [hasServerImage, setHasServerImage] = useState(Boolean(isPersistedFood && editingFood?.image));
+  const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
+  const [pendingPreviewUrl, setPendingPreviewUrl] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [deletingImage, setDeletingImage] = useState(false);
+
   const [allergens, setAllergens] = useState<string[]>(editingFood?.allergens ?? []);
   const [ingredients, setIngredients] = useState<FoodIngredientLine[]>(editingFood?.ingredients ?? []);
   const [ingSearch, setIngSearch] = useState('');
+
+  useEffect(() => {
+    setCurrentVersion(editingFood?.version);
+  }, [editingFood?.version]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingPreviewUrl) {
+        URL.revokeObjectURL(pendingPreviewUrl);
+      }
+    };
+  }, [pendingPreviewUrl]);
 
   // Live auto-calculated per-portion nutrition
   const portionCalc = useMemo(() => {
@@ -102,14 +137,66 @@ export const FoodFormView: React.FC<FoodFormViewProps> = ({
     setAllergens((prev) => (prev.includes(tag) ? prev.filter((a) => a !== tag) : [...prev, tag]));
   };
 
-  const handleUploadImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') setImagePreview(reader.result);
-    };
-    reader.readAsDataURL(file);
+
+    const validationError = validateImageFile(file);
+    if (validationError) {
+      const keys = IMAGE_VALIDATION_ERROR_KEYS[validationError];
+      onNotify?.('error', t(keys.title), t(keys.desc));
+      return;
+    }
+
+    if (isPersistedFood && editingFood) {
+      setUploadingImage(true);
+      try {
+        const res = await kalloApi.uploadFoodImage(editingFood.id, file);
+        setImageUrl(res.food.image);
+        setCurrentVersion(res.food.version);
+        setHasServerImage(Boolean(res.food.image));
+        setPendingImageFile(null);
+        setPendingPreviewUrl(null);
+        onImageChanged?.(res.food);
+        onNotify?.('success', t('image.uploadSuccess'));
+      } catch (err) {
+        onNotify?.('error', t('toast.apiError'), formatDisplayError(err, t));
+      } finally {
+        setUploadingImage(false);
+      }
+      return;
+    }
+
+    setPendingImageFile(file);
+    setPendingPreviewUrl(URL.createObjectURL(file));
+    setImageUrl('');
+  };
+
+  const handleRemoveImage = async () => {
+    if (pendingImageFile) {
+      setPendingImageFile(null);
+      setPendingPreviewUrl(null);
+      return;
+    }
+    if (isPersistedFood && editingFood && hasServerImage) {
+      setDeletingImage(true);
+      try {
+        await kalloApi.deleteFoodImage(editingFood.id);
+        const refreshed = await kalloApi.getFood(editingFood.id);
+        setImageUrl('');
+        setCurrentVersion(refreshed.food.version);
+        setHasServerImage(false);
+        onImageChanged?.(refreshed.food);
+        onNotify?.('info', t('image.deleteSuccess'));
+      } catch (err) {
+        onNotify?.('error', t('toast.apiError'), formatDisplayError(err, t));
+      } finally {
+        setDeletingImage(false);
+      }
+      return;
+    }
+    setImageUrl('');
   };
 
   const buildFoodItem = (asDraft: boolean): FoodItem => {
@@ -122,13 +209,14 @@ export const FoodFormView: React.FC<FoodFormViewProps> = ({
       source,
       barcode: barcode.trim() || undefined,
       price: parsedPrice !== undefined && !Number.isNaN(parsedPrice) ? parsedPrice : undefined,
-      image: imagePreview,
+      image: pendingImageFile ? '' : imageUrl.trim(),
       portionLabel: portionLabel.trim() || t('foodForm.defaultPortion'),
       portionGrams: Math.max(1, portionGrams),
       kcalPer100g: kcal100,
       proteinPer100g: protein100,
       carbPer100g: carb100,
       fatPer100g: fat100,
+      sugarPer100g: editingFood?.sugarPer100g ?? 0,
       fiberPer100g: fiber100,
       sodiumPer100g: sodium100,
       meals,
@@ -136,6 +224,7 @@ export const FoodFormView: React.FC<FoodFormViewProps> = ({
       ingredients,
       hidden: editingFood?.hidden ?? false,
       isDraft: asDraft,
+      version: currentVersion,
       updatedAt: new Date().toLocaleDateString(numberLocale),
     };
   };
@@ -145,8 +234,16 @@ export const FoodFormView: React.FC<FoodFormViewProps> = ({
       setNameError(true);
       return;
     }
+    if (!pendingImageFile && !isValidHttpImageUrl(imageUrl)) {
+      onNotify?.('error', t('image.errUrlTitle'), t('image.errUrlDesc'));
+      return;
+    }
     setNameError(false);
-    onSave(buildFoodItem(asDraft), asDraft);
+    const trimmedUrl = imageUrl.trim();
+    void onSave(buildFoodItem(asDraft), asDraft, {
+      pendingImageFile,
+      imageUrlOverride: pendingImageFile ? null : trimmedUrl === '' ? '' : trimmedUrl,
+    });
   };
 
   const displayEditingTitle = editingFood
@@ -351,20 +448,80 @@ export const FoodFormView: React.FC<FoodFormViewProps> = ({
         <div className="xl:col-span-5 space-y-5">
           {/* Image Preview & Upload */}
           <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[15px] font-extrabold text-on-surface">{t('foodForm.imageTitle')}</h2>
-              <label className="cursor-pointer px-3 py-1.5 rounded-lg bg-primary-fixed text-primary dark:text-primary-fixed-dim text-xs font-bold hover:opacity-90">
-                {t('foodForm.uploadImage')}
-                <input type="file" accept="image/*" onChange={handleUploadImage} className="hidden" />
-              </label>
+            <div className="flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-[15px] font-extrabold text-on-surface">{t('foodForm.imageTitle')}</h2>
+                <p className="text-[11px] text-on-surface-variant">{t('image.hintFormat')}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                {(pendingImageFile || imageUrl.trim() || hasServerImage) && (
+                  <button
+                    type="button"
+                    disabled={uploadingImage || deletingImage}
+                    onClick={() => void handleRemoveImage()}
+                    className="px-2.5 py-1.5 rounded-lg border border-error/40 text-error dark:text-red-400 text-xs font-bold hover:bg-error-container/30 disabled:opacity-50 inline-flex items-center gap-1"
+                  >
+                    {deletingImage ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 className="w-3.5 h-3.5" />
+                    )}
+                    {deletingImage ? t('image.deleting') : t('image.removeBtn')}
+                  </button>
+                )}
+                <label
+                  className={`cursor-pointer px-3 py-1.5 rounded-lg bg-primary-fixed text-primary dark:text-primary-fixed-dim text-xs font-bold hover:opacity-90 inline-flex items-center gap-1.5 ${
+                    uploadingImage || deletingImage ? 'opacity-60 pointer-events-none' : ''
+                  }`}
+                >
+                  {uploadingImage ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <ImagePlus className="w-3.5 h-3.5" />
+                  )}
+                  {uploadingImage ? t('image.uploading') : t('foodForm.uploadImage')}
+                  <input
+                    type="file"
+                    accept={ACCEPTED_IMAGE_INPUT}
+                    disabled={uploadingImage || deletingImage}
+                    onChange={handleUploadImage}
+                    className="hidden"
+                  />
+                </label>
+              </div>
             </div>
             <div className="relative rounded-xl overflow-hidden border border-outline-variant/35 h-44 bg-surface-container-low">
               <SafeImage
-                src={imagePreview}
+                src={pendingPreviewUrl ?? imageUrl}
                 alt={name || t('foodForm.imageTitle')}
                 fallbackSrc={KALLO_ASSETS.foodPlaceholder}
                 fallbackImgClassName="w-full h-full object-contain p-4 bg-surface-container-low"
                 className="w-full h-full object-cover"
+              />
+            </div>
+            {pendingImageFile ? (
+              <p className="text-[11px] font-semibold text-primary dark:text-primary-fixed-dim truncate">
+                {t('image.queuedFile', { name: pendingImageFile.name })}
+              </p>
+            ) : null}
+            <div>
+              <label className="block text-[11px] font-bold text-on-surface-variant mb-1">
+                {t('image.urlLabel')}
+              </label>
+              <input
+                type="url"
+                value={imageUrl}
+                disabled={uploadingImage || deletingImage}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (pendingImageFile) {
+                    setPendingImageFile(null);
+                    setPendingPreviewUrl(null);
+                  }
+                  setImageUrl(val);
+                }}
+                placeholder={t('image.urlPlaceholder')}
+                className="w-full h-9 px-3 rounded-xl border border-outline-variant text-xs focus:outline-none focus:border-primary disabled:opacity-50"
               />
             </div>
           </div>

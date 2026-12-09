@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { FoodSubmission, SubmissionStatus } from '../types/kallo';
+import { kalloApi } from '../api/client';
 import { SafeImage } from '../components/SafeImage';
 import { KALLO_ASSETS } from '../constants/assets';
 import { AlertTriangle, ArrowLeft, X, ZoomIn } from 'lucide-react';
@@ -32,6 +33,7 @@ export const FoodReviewView: React.FC<FoodReviewViewProps> = ({
   const [zoomOpen, setZoomOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(4);
+  const [detailById, setDetailById] = useState<Record<string, FoodSubmission>>({});
 
   const quickReasons = useMemo(
     () => [
@@ -56,9 +58,40 @@ export const FoodReviewView: React.FC<FoodReviewViewProps> = ({
     [queueList, safePage, pageSize]
   );
 
-  const activeItem = useMemo(() => {
+  const selectedSummary = useMemo(() => {
     return queueList.find((s) => s.id === selectedId) ?? queueList[0] ?? null;
   }, [queueList, selectedId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const id = selectedSummary?.id;
+    if (!id || detailById[id]) return;
+    kalloApi
+      .getSubmission(id)
+      .then((res) => {
+        if (!cancelled) {
+          setDetailById((prev) => ({ ...prev, [id]: res.submission }));
+        }
+      })
+      .catch(() => {
+        // ignore background detail fetch failure; keep summary
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedSummary?.id, detailById]);
+
+  const activeItem = useMemo(() => {
+    if (!selectedSummary) return null;
+    const detail = detailById[selectedSummary.id];
+    if (!detail) return selectedSummary;
+    return {
+      ...selectedSummary,
+      ...detail,
+      image: detail.image || selectedSummary.image,
+      ingredients: detail.ingredients.length > 0 ? detail.ingredients : selectedSummary.ingredients,
+    };
+  }, [selectedSummary, detailById]);
 
   const handleAppendReason = (chip: string) => {
     setRejectNote((prev) => {

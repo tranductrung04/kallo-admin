@@ -19,6 +19,7 @@ import {
   BadgeRuleType,
   ChronicConditionItem,
   DevicePlatform,
+  FoodIngredientLine,
   FoodItem,
   FoodSource,
   FoodSubmission,
@@ -28,6 +29,7 @@ import {
   GpsTrackingMode,
   IngredientItem,
   KalloUser,
+  MealTime,
   NotificationAudienceFilter,
   NotificationItem,
   NotificationPageResult,
@@ -42,6 +44,7 @@ import {
   UserStatus,
 } from '../types/kallo';
 import { BADGE_RULE_LABELS, isBadgeRuleType } from '../constants/badgeIcons';
+import { sanitizeExternalImageUrlForJson } from '../utils/imageUpload';
 import {
   classifyNotificationCategory,
   resolveNotificationTargetRoute,
@@ -122,6 +125,29 @@ export function extractSpringErrorMessage(raw: unknown, status: number): string 
   }
   if (typeof raw.message === 'string' && raw.message.trim() && !isGenericSpringPhrase(raw.message)) {
     return raw.message.trim();
+  }
+
+  if (isRecord(raw.error)) {
+    const errMsg = typeof raw.error.message === 'string' ? raw.error.message.trim() : '';
+    const detailText = isRecord(raw.error.details)
+      ? Object.entries(raw.error.details)
+          .map(([k, v]) => `${k}: ${String(v)}`)
+          .filter(Boolean)
+          .join('; ')
+      : '';
+    if (
+      errMsg &&
+      !isGenericSpringPhrase(errMsg) &&
+      !(errMsg.toLowerCase() === 'validation failed' && detailText)
+    ) {
+      return errMsg;
+    }
+    if (detailText) {
+      return detailText;
+    }
+    if (errMsg) {
+      return errMsg;
+    }
   }
 
   if (Array.isArray(raw.errors) && raw.errors.length > 0) {
@@ -400,15 +426,124 @@ export function normalizeKalloUser(raw: unknown): KalloUser {
   };
 }
 
+export const BACKEND_FOOD_CATEGORIES = [
+  'STAPLE',
+  'NOODLE',
+  'RICE',
+  'SOUP',
+  'MEAT',
+  'SEAFOOD',
+  'VEGETABLE',
+  'SNACK',
+  'BEVERAGE',
+  'OTHER',
+] as const;
+
+const KNOWN_BACKEND_FOOD_CATEGORIES = new Set<string>(BACKEND_FOOD_CATEGORIES);
+
+const UI_TO_BACKEND_FOOD_CATEGORY_MAP: Record<string, string> = {
+  'MÓN NƯỚC': 'NOODLE',
+  'MÓN NƯỚC / BÚN': 'NOODLE',
+  'MÓN CHÍNH / CƠM': 'RICE',
+  'MÓN CANH': 'SOUP',
+  'RAU XÀO / LUỘC': 'VEGETABLE',
+  'KHAI VỊ / ĂN NHẸ': 'SNACK',
+  'ĂN NHẸ': 'SNACK',
+  'ĂN NHANH / BÁNH MÌ': 'STAPLE',
+  'ĐỒ UỐNG / SINH TỐ': 'BEVERAGE',
+  'EAT CLEAN / HEALTHY': 'OTHER',
+  'ĂN VẶT / ĐƯỜNG PHỐ': 'SNACK',
+};
+
+export function toBackendFoodCategory(category?: string): string {
+  if (!category) return 'OTHER';
+  const trimmed = category.trim();
+  if (!trimmed) return 'OTHER';
+  const upper = trimmed.toUpperCase();
+  if (KNOWN_BACKEND_FOOD_CATEGORIES.has(upper)) return upper;
+  return UI_TO_BACKEND_FOOD_CATEGORY_MAP[upper] ?? 'OTHER';
+}
+
+type BackendMealType = 'BREAKFAST' | 'LUNCH' | 'DINNER' | 'SNACK';
+
+const UI_TO_BACKEND_MEAL_MAP: Record<string, BackendMealType> = {
+  'SÁNG': 'BREAKFAST',
+  BREAKFAST: 'BREAKFAST',
+  'TRƯA': 'LUNCH',
+  LUNCH: 'LUNCH',
+  'TỐI': 'DINNER',
+  DINNER: 'DINNER',
+  'BỮA PHỤ': 'SNACK',
+  SNACK: 'SNACK',
+};
+
+const BACKEND_TO_UI_MEAL_MAP: Record<string, MealTime> = {
+  BREAKFAST: 'Sáng',
+  'SÁNG': 'Sáng',
+  LUNCH: 'Trưa',
+  'TRƯA': 'Trưa',
+  DINNER: 'Tối',
+  'TỐI': 'Tối',
+  SNACK: 'Bữa phụ',
+  'BỮA PHỤ': 'Bữa phụ',
+};
+
+export function toBackendMealTypes(meals?: MealTime[]): BackendMealType[] {
+  if (!Array.isArray(meals) || meals.length === 0) {
+    return ['LUNCH', 'DINNER'];
+  }
+  const mapped: BackendMealType[] = [];
+  for (const meal of meals) {
+    const key = String(meal ?? '').trim().toUpperCase();
+    const backendMeal = UI_TO_BACKEND_MEAL_MAP[key];
+    if (backendMeal && !mapped.includes(backendMeal)) {
+      mapped.push(backendMeal);
+    }
+  }
+  return mapped.length > 0 ? mapped : ['LUNCH', 'DINNER'];
+}
+
+export function fromBackendMealTypes(raw: unknown): MealTime[] {
+  if (!Array.isArray(raw)) return [];
+  const result: MealTime[] = [];
+  for (const entry of raw) {
+    const key = String(entry ?? '').trim().toUpperCase();
+    const uiMeal = BACKEND_TO_UI_MEAL_MAP[key];
+    if (uiMeal && !result.includes(uiMeal)) {
+      result.push(uiMeal);
+    }
+  }
+  return result;
+}
+
+function normalizeFoodIngredientLines(raw: unknown): FoodIngredientLine[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(isRecord).map((item) => ({
+    ingredientId: String(item.ingredientId ?? item.id ?? ''),
+    name: String(item.name ?? item.ingredientName ?? ''),
+    grams: Number(item.grams ?? item.quantityGrams ?? 0) || 0,
+    kcalPer100g: Number(item.kcalPer100g ?? item.caloriesPer100g ?? 0) || 0,
+    proteinPer100g: Number(item.proteinPer100g ?? 0) || 0,
+    carbPer100g: Number(item.carbPer100g ?? item.carbsPer100g ?? 0) || 0,
+    fatPer100g: Number(item.fatPer100g ?? 0) || 0,
+  }));
+}
+
 export function normalizeFoodItem(raw: unknown): FoodItem {
   const f = isRecord(raw) ? raw : {};
   const sourceRaw = String(f.source ?? 'SYSTEM').toUpperCase();
   const source: FoodSource =
-    sourceRaw === 'USER'
+    sourceRaw === 'USER' || sourceRaw === 'USER_CUSTOM'
       ? 'user'
-      : sourceRaw === 'BARCODE' || sourceRaw === 'OPEN_FOOD_FACTS'
+      : sourceRaw === 'BARCODE' || sourceRaw === 'OPEN_FOOD_FACTS' || sourceRaw === 'OFF'
         ? 'barcode'
         : 'system';
+
+  const rawNutritionMode = String(f.nutritionMode ?? '').toUpperCase();
+  const nutritionMode =
+    rawNutritionMode === 'RECIPE' || rawNutritionMode === 'MANUAL'
+      ? (rawNutritionMode as 'MANUAL' | 'RECIPE')
+      : undefined;
 
   return {
     id: String(f.id ?? ''),
@@ -423,49 +558,76 @@ export function normalizeFoodItem(raw: unknown): FoodItem {
         : typeof f.referencePriceVnd === 'number'
           ? f.referencePriceVnd
           : undefined,
-    image: String(f.image ?? f.imageUrl ?? ''),
+    image: firstNonEmptyString(f.image, f.imageUrl) ?? '',
     portionLabel: String(f.portionLabel ?? f.defaultServingName ?? '100g'),
     portionGrams: Number(f.portionGrams ?? f.defaultServingGrams ?? 100) || 100,
     kcalPer100g: Number(f.kcalPer100g ?? f.caloriesPer100g ?? f.caloriesPerServing ?? 0) || 0,
     proteinPer100g: Number(f.proteinPer100g ?? 0) || 0,
     carbPer100g: Number(f.carbPer100g ?? f.carbsPer100g ?? 0) || 0,
     fatPer100g: Number(f.fatPer100g ?? 0) || 0,
+    sugarPer100g: Number(f.sugarPer100g ?? 0) || 0,
     fiberPer100g: Number(f.fiberPer100g ?? 0) || 0,
     sodiumPer100g: Number(f.sodiumPer100g ?? 0) || 0,
-    meals: Array.isArray(f.meals) ? f.meals : [],
-    allergens: Array.isArray(f.allergens) ? f.allergens : [],
-    ingredients: Array.isArray(f.ingredients) ? f.ingredients : [],
-    hidden: Boolean(f.hidden ?? false),
+    meals: fromBackendMealTypes(Array.isArray(f.meals) ? f.meals : f.suitableMealTypes),
+    allergens: Array.isArray(f.allergens) ? f.allergens.map(String) : [],
+    ingredients: normalizeFoodIngredientLines(f.ingredients),
+    hidden: Boolean(f.hidden ?? f.deletedAt != null),
     isDraft: typeof f.isDraft === 'boolean' ? f.isDraft : undefined,
+    version: typeof f.version === 'number' ? f.version : undefined,
+    nutritionMode,
+    isVerified: typeof f.isVerified === 'boolean' ? f.isVerified : undefined,
     updatedAt: formatDateShort(f.updatedAt ?? f.createdAt),
   };
 }
 
 export function normalizeFoodSubmission(raw: unknown): FoodSubmission {
   const s = isRecord(raw) ? raw : {};
+  const snapshot = isRecord(s.snapshot) ? s.snapshot : undefined;
   const statusRaw = String(s.status ?? 'PENDING').toLowerCase();
   const status: SubmissionStatus =
     statusRaw === 'approved' ? 'approved' : statusRaw === 'rejected' ? 'rejected' : 'pending';
 
+  const rawIngredients = Array.isArray(s.ingredients)
+    ? s.ingredients
+    : Array.isArray(snapshot?.ingredients)
+      ? snapshot.ingredients
+      : [];
+  const ingredients = rawIngredients
+    .map((item) => {
+      if (typeof item === 'string') return item;
+      if (isRecord(item)) return String(item.name ?? item.ingredientName ?? '').trim();
+      return '';
+    })
+    .filter(Boolean);
+
   return {
     id: String(s.id ?? ''),
-    foodName: String(s.foodName ?? s.name ?? ''),
-    category: String(s.category ?? 'OTHER'),
+    foodName: String(s.foodName ?? s.name ?? snapshot?.name ?? ''),
+    category: String(s.category ?? snapshot?.category ?? 'OTHER'),
     submitterName: String(s.submitterName ?? s.userDisplayName ?? 'User'),
     submitterId: String(s.submitterId ?? s.userId ?? ''),
     submitterAvatar: String(s.submitterAvatar ?? s.submitterAvatarUrl ?? ''),
     submittedAt: formatDateShort(s.submittedAt ?? s.createdAt),
     aiConfidence: Number(s.aiConfidence ?? 0) || 0,
-    image: String(s.image ?? s.imageUrl ?? ''),
-    portionLabel: String(s.portionLabel ?? s.defaultServingName ?? '100g'),
-    portionGrams: Number(s.portionGrams ?? s.defaultServingGrams ?? 100) || 100,
-    kcal: Number(s.kcal ?? s.caloriesPerServing ?? 0) || 0,
-    protein: Number(s.protein ?? s.proteinPer100g ?? 0) || 0,
-    carb: Number(s.carb ?? s.carbsPer100g ?? 0) || 0,
-    fat: Number(s.fat ?? s.fatPer100g ?? 0) || 0,
-    fiber: Number(s.fiber ?? s.fiberPer100g ?? 0) || 0,
-    sodium: Number(s.sodium ?? s.sodiumPer100g ?? 0) || 0,
-    ingredients: Array.isArray(s.ingredients) ? s.ingredients : [],
+    image:
+      firstNonEmptyString(
+        s.resolvedImageUrl,
+        snapshot?.resolvedImageUrl,
+        s.image,
+        s.imageUrl,
+        snapshot?.imageUrl
+      ) ?? '',
+    portionLabel: String(s.portionLabel ?? s.defaultServingName ?? snapshot?.defaultServingName ?? '100g'),
+    portionGrams:
+      Number(s.portionGrams ?? s.defaultServingGrams ?? snapshot?.defaultServingGrams ?? 100) || 100,
+    kcal:
+      Number(s.kcal ?? s.caloriesPerServing ?? snapshot?.caloriesPer100g ?? 0) || 0,
+    protein: Number(s.protein ?? s.proteinPer100g ?? snapshot?.proteinPer100g ?? 0) || 0,
+    carb: Number(s.carb ?? s.carbsPer100g ?? snapshot?.carbsPer100g ?? 0) || 0,
+    fat: Number(s.fat ?? s.fatPer100g ?? snapshot?.fatPer100g ?? 0) || 0,
+    fiber: Number(s.fiber ?? s.fiberPer100g ?? snapshot?.fiberPer100g ?? 0) || 0,
+    sodium: Number(s.sodium ?? s.sodiumPer100g ?? snapshot?.sodiumPer100g ?? 0) || 0,
+    ingredients,
     duplicateWarning: isRecord(s.duplicateWarning) ? (s.duplicateWarning as FoodSubmission['duplicateWarning']) : undefined,
     status,
     rejectReason: typeof s.rejectReason === 'string' ? s.rejectReason : undefined,
@@ -573,6 +735,106 @@ export function normalizeActivityTypeItem(raw: unknown): ActivityTypeItem {
     categoryBg: String(a.categoryBg ?? 'bg-surface-container'),
     categoryColor: String(a.categoryColor ?? 'text-on-surface-variant'),
     active: Boolean(a.active ?? true),
+    version: typeof a.version === 'number' ? a.version : undefined,
+    core: typeof a.core === 'boolean' ? a.core : undefined,
+    usageCount: typeof a.usageCount === 'number' ? a.usageCount : undefined,
+  };
+}
+
+function resolvePayloadImageUrl(
+  fallbackImage: string | undefined,
+  explicitOption?: { imageUrl?: string | null }
+): string | null {
+  if (explicitOption && 'imageUrl' in explicitOption) {
+    if (explicitOption.imageUrl === '') {
+      return '';
+    }
+    return sanitizeExternalImageUrlForJson(explicitOption.imageUrl);
+  }
+  return sanitizeExternalImageUrlForJson(fallbackImage);
+}
+
+export function buildAdminFoodPayload(
+  food: Partial<FoodItem>,
+  options?: { includeVersion?: boolean; imageUrl?: string | null }
+): Record<string, unknown> {
+  const carbs = Number(food.carbPer100g ?? 0) || 0;
+  const rawSugar = Number(food.sugarPer100g ?? 0) || 0;
+  const sugar = Math.min(Math.max(0, rawSugar), Math.max(0, carbs));
+  const payload: Record<string, unknown> = {
+    name: (food.name ?? '').trim(),
+    category: toBackendFoodCategory(food.category),
+    defaultServingName: (food.portionLabel ?? '').trim() || '100g',
+    defaultServingGrams: Math.max(1, Number(food.portionGrams ?? 100) || 100),
+    per100g: {
+      calories: Math.max(0, Number(food.kcalPer100g ?? 0) || 0),
+      protein: Math.max(0, Number(food.proteinPer100g ?? 0) || 0),
+      carbs: Math.max(0, carbs),
+      fat: Math.max(0, Number(food.fatPer100g ?? 0) || 0),
+      sugar,
+      fiber: Math.max(0, Number(food.fiberPer100g ?? 0) || 0),
+    },
+    suitableMealTypes: toBackendMealTypes(food.meals),
+    referencePriceVnd:
+      typeof food.price === 'number' && Number.isFinite(food.price) && food.price >= 0
+        ? Math.trunc(food.price)
+        : null,
+    barcode: food.barcode && food.barcode.trim() ? food.barcode.trim() : null,
+    imageUrl: resolvePayloadImageUrl(food.image, options),
+  };
+
+  if (options?.includeVersion && typeof food.version === 'number') {
+    payload.version = food.version;
+  }
+
+  return payload;
+}
+
+function roundMetOneDecimal(val: number | undefined): number | null {
+  if (typeof val !== 'number' || !Number.isFinite(val) || val <= 0) {
+    return null;
+  }
+  return Math.round(val * 10) / 10;
+}
+
+export function buildCreateActivityTypePayload(
+  item: Partial<ActivityTypeItem>,
+  options?: { imageUrl?: string | null }
+): Record<string, unknown> {
+  return {
+    code: (item.code ?? '').trim().toUpperCase(),
+    nameVi: (item.name ?? '').trim(),
+    category: toBackendActivityCategory(item.category) ?? 'OTHER',
+    metLight: roundMetOneDecimal(item.metLight),
+    metModerate: roundMetOneDecimal(item.metModerate) ?? 1.0,
+    metVigorous: roundMetOneDecimal(item.metVigorous),
+    hasDistance: item.gpsMode ? item.gpsMode !== 'none' : false,
+    sortOrder: Math.max(0, Math.min(9999, Math.trunc(Number(item.displayOrder ?? 0) || 0))),
+    imageUrl: resolvePayloadImageUrl(item.image, options),
+  };
+}
+
+export function buildUpdateActivityTypePayload(
+  item: Partial<ActivityTypeItem>,
+  options: {
+    version: number;
+    imageUrl?: string | null;
+    reason?: string;
+    confirmLargeChange?: boolean;
+  }
+): Record<string, unknown> {
+  return {
+    version: options.version,
+    nameVi: (item.name ?? '').trim(),
+    category: toBackendActivityCategory(item.category) ?? 'OTHER',
+    metLight: roundMetOneDecimal(item.metLight),
+    metModerate: roundMetOneDecimal(item.metModerate) ?? 1.0,
+    metVigorous: roundMetOneDecimal(item.metVigorous),
+    hasDistance: item.gpsMode ? item.gpsMode !== 'none' : false,
+    sortOrder: Math.max(0, Math.min(9999, Math.trunc(Number(item.displayOrder ?? 0) || 0))),
+    confirmLargeChange: options.confirmLargeChange ?? false,
+    reason: options.reason?.trim() || 'Updated by admin console',
+    imageUrl: resolvePayloadImageUrl(item.image, options),
   };
 }
 

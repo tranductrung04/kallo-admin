@@ -77,6 +77,7 @@ export interface FoodItem {
   proteinPer100g: number;
   carbPer100g: number;
   fatPer100g: number;
+  sugarPer100g?: number;
   fiberPer100g: number;
   sodiumPer100g: number;
   meals: MealTime[];
@@ -84,6 +85,9 @@ export interface FoodItem {
   ingredients: FoodIngredientLine[];
   hidden: boolean;
   isDraft?: boolean;
+  version?: number;
+  nutritionMode?: 'MANUAL' | 'RECIPE';
+  isVerified?: boolean;
   updatedAt: string;
 }
 
@@ -233,6 +237,9 @@ export interface ActivityTypeItem {
   categoryBg: string;
   categoryColor: string;
   active: boolean;
+  version?: number;
+  core?: boolean;
+  usageCount?: number;
 }
 
 export interface ChronicConditionItem {

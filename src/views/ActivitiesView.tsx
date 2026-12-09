@@ -12,10 +12,12 @@ import {
   Download,
   Dumbbell,
   ImagePlus,
+  Loader2,
   Pencil,
   Plus,
   RotateCcw,
   Search,
+  Trash2,
   X,
 } from 'lucide-react';
 import { TablePagination } from '../components/TablePagination';
@@ -23,10 +25,26 @@ import { RightSideDrawer } from '../components/RightSideDrawer';
 import { Switch } from '../components/Switch';
 import { useI18n } from '../contexts/LanguageContext';
 import { translateDomainLabel } from '../utils/i18n';
+import {
+  ACCEPTED_IMAGE_INPUT,
+  IMAGE_VALIDATION_ERROR_KEYS,
+  isValidHttpImageUrl,
+  validateImageFile,
+} from '../utils/imageUpload';
+
+export interface SaveActivityOptions {
+  pendingImageFile?: File | null;
+  imageUrlOverride?: string | null;
+}
 
 interface ActivitiesViewProps {
   activities: ActivityTypeItem[];
-  onSaveActivity: (item: ActivityTypeItem, isNew: boolean) => Promise<void> | void;
+  onSaveActivity: (
+    item: ActivityTypeItem,
+    isNew: boolean,
+    options?: SaveActivityOptions
+  ) => Promise<boolean> | boolean;
+  onActivityImageChanged?: (item: ActivityTypeItem) => void;
   onToggleActive: (id: string) => Promise<void> | void;
   onNotify: (type: ToastMessage['type'], title: string, description?: string) => void;
 }
@@ -91,6 +109,7 @@ const CATEGORY_STYLE_MAP: Record<
 export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
   activities,
   onSaveActivity,
+  onActivityImageChanged,
   onToggleActive,
   onNotify,
 }) => {
@@ -116,12 +135,25 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
   const [englishName, setEnglishName] = useState('');
   const [category, setCategory] = useState<ActivityCategory>('Chạy');
   const [imageUrl, setImageUrl] = useState('');
+  const [hasServerImage, setHasServerImage] = useState(false);
+  const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
+  const [pendingPreviewUrl, setPendingPreviewUrl] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [deletingImage, setDeletingImage] = useState(false);
   const [displayOrder, setDisplayOrder] = useState(9);
   const [metLight, setMetLight] = useState('4.5');
   const [metModerate, setMetModerate] = useState('6.8');
   const [metVigorous, setMetVigorous] = useState('9.5');
   const [gpsMode, setGpsMode] = useState<GpsTrackingMode>('gps');
   const [active, setActive] = useState(true);
+
+  useEffect(() => {
+    return () => {
+      if (pendingPreviewUrl) {
+        URL.revokeObjectURL(pendingPreviewUrl);
+      }
+    };
+  }, [pendingPreviewUrl]);
 
   useEffect(() => {
     const trimmed = search.trim();
@@ -172,13 +204,22 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
     };
   }, [activities]);
 
+  const closeModal = () => {
+    setModalOpen(false);
+    setPendingImageFile(null);
+    setPendingPreviewUrl(null);
+  };
+
   const openCreateModal = () => {
     setEditing(null);
-    setCode(`ACT-NEW${Math.floor(10 + Math.random() * 89)}`);
+    setCode(`ACT_NEW${Math.floor(10 + Math.random() * 89)}`);
     setName('');
     setEnglishName('');
     setCategory('Gym');
     setImageUrl('');
+    setHasServerImage(false);
+    setPendingImageFile(null);
+    setPendingPreviewUrl(null);
     setDisplayOrder(activities.length + 1);
     setMetLight('3.5');
     setMetModerate('5.8');
@@ -195,6 +236,9 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
     setEnglishName(item.englishName);
     setCategory(item.category);
     setImageUrl(item.image ?? '');
+    setHasServerImage(Boolean(item.image));
+    setPendingImageFile(null);
+    setPendingPreviewUrl(null);
     setDisplayOrder(item.displayOrder);
     setMetLight(String(item.metLight));
     setMetModerate(String(item.metModerate));
@@ -202,6 +246,76 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
     setGpsMode(item.gpsMode);
     setActive(item.active);
     setModalOpen(true);
+  };
+
+  const handleUploadImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const validationError = validateImageFile(file);
+    if (validationError) {
+      const keys = IMAGE_VALIDATION_ERROR_KEYS[validationError];
+      onNotify('error', t(keys.title), t(keys.desc));
+      return;
+    }
+
+    if (editing) {
+      setUploadingImage(true);
+      try {
+        const res = await kalloApi.uploadActivityImage(editing.code, file);
+        setEditing(res.item);
+        setImageUrl(res.item.image ?? '');
+        setHasServerImage(Boolean(res.item.image));
+        setPendingImageFile(null);
+        setPendingPreviewUrl(null);
+        setPagedActivities((prev) =>
+          prev.map((a) => (a.code === res.item.code || a.id === res.item.id ? res.item : a))
+        );
+        onActivityImageChanged?.(res.item);
+        onNotify('success', t('image.uploadSuccess'));
+      } catch (err) {
+        onNotify('error', t('toast.apiError'), formatDisplayError(err, t));
+      } finally {
+        setUploadingImage(false);
+      }
+      return;
+    }
+
+    setPendingImageFile(file);
+    setPendingPreviewUrl(URL.createObjectURL(file));
+    setImageUrl('');
+  };
+
+  const handleRemoveImage = async () => {
+    if (pendingImageFile) {
+      setPendingImageFile(null);
+      setPendingPreviewUrl(null);
+      return;
+    }
+    if (editing && hasServerImage) {
+      setDeletingImage(true);
+      try {
+        await kalloApi.deleteActivityImage(editing.code);
+        const refreshed = await kalloApi.getActivity(editing.code);
+        setEditing(refreshed.item);
+        setImageUrl('');
+        setHasServerImage(false);
+        setPagedActivities((prev) =>
+          prev.map((a) =>
+            a.code === refreshed.item.code || a.id === refreshed.item.id ? refreshed.item : a
+          )
+        );
+        onActivityImageChanged?.(refreshed.item);
+        onNotify('info', t('image.deleteSuccess'));
+      } catch (err) {
+        onNotify('error', t('toast.apiError'), formatDisplayError(err, t));
+      } finally {
+        setDeletingImage(false);
+      }
+      return;
+    }
+    setImageUrl('');
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -218,9 +332,14 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
       onNotify('error', t('activities.errMetTitle'), t('activities.errMetDesc'));
       return;
     }
+    if (!pendingImageFile && !isValidHttpImageUrl(imageUrl)) {
+      onNotify('error', t('image.errUrlTitle'), t('image.errUrlDesc'));
+      return;
+    }
 
     const styles = CATEGORY_STYLE_MAP[category];
-    const resolvedImage = imageUrl.trim() || undefined;
+    const trimmedUrl = imageUrl.trim();
+    const resolvedImage = pendingImageFile ? undefined : trimmedUrl || undefined;
     const nextItem: ActivityTypeItem = editing
       ? {
           ...editing,
@@ -257,9 +376,14 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
           active,
         };
 
-    await onSaveActivity(nextItem, !editing);
-    setModalOpen(false);
-    void fetchActivities();
+    const ok = await onSaveActivity(nextItem, !editing, {
+      pendingImageFile,
+      imageUrlOverride: pendingImageFile ? null : trimmedUrl === '' ? '' : trimmedUrl,
+    });
+    if (ok !== false) {
+      closeModal();
+      void fetchActivities();
+    }
   };
 
   const handleExportCsv = async () => {
@@ -552,11 +676,11 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
       {/* Right-Side Add/Edit Activity Drawer */}
       <RightSideDrawer
         open={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={closeModal}
         title={editing ? t('activities.drawerEditTitle') : t('activities.drawerCreateTitle')}
         subtitle={
           <p className="text-xs font-mono font-bold text-primary dark:text-primary-fixed-dim mt-0.5">
-            {t('common.systemCode', { code: code || 'ACT-NEW' })}
+            {t('common.systemCode', { code: code || 'ACT_NEW' })}
           </p>
         }
         closeAriaLabel={t('activities.drawerCloseAria')}
@@ -570,10 +694,11 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
               <input
                 type="text"
                 required
+                disabled={Boolean(editing)}
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder={t('activities.codePlaceholder')}
-                className="w-full h-10 px-3 rounded-xl border border-outline-variant font-mono text-xs uppercase focus:outline-none focus:border-primary"
+                className="w-full h-10 px-3 rounded-xl border border-outline-variant font-mono text-xs uppercase focus:outline-none focus:border-primary disabled:opacity-60 disabled:bg-surface-container-low"
               />
             </div>
             <div className="sm:col-span-2">
@@ -636,10 +761,13 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
 
           {/* Activity Image */}
           <div>
-            <label className="block text-xs font-bold text-on-surface mb-1">{t('activities.imageLabel')}</label>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-bold text-on-surface">{t('activities.imageLabel')}</label>
+              <span className="text-[11px] text-on-surface-variant">{t('image.hintFormat')}</span>
+            </div>
+            <div className="flex items-center gap-2.5">
               <SafeImage
-                src={imageUrl}
+                src={pendingPreviewUrl ?? imageUrl}
                 alt={name || t('activities.imageLabel')}
                 fallbackSrc={KALLO_ASSETS.activityPlaceholder}
                 fallbackImgClassName="w-12 h-12 rounded-xl object-contain p-2 bg-surface-container-low shrink-0 border border-outline-variant"
@@ -648,35 +776,61 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
                 fallbackClassName="bg-primary-fixed text-primary dark:text-primary-fixed-dim text-xs font-bold"
               />
               <input
-                type="text"
+                type="url"
                 value={imageUrl}
+                disabled={uploadingImage || deletingImage}
                 onChange={(e) => {
-                  setImageUrl(e.target.value);
+                  const val = e.target.value;
+                  if (pendingImageFile) {
+                    setPendingImageFile(null);
+                    setPendingPreviewUrl(null);
+                  }
+                  setImageUrl(val);
                 }}
-                placeholder={t('activities.imagePlaceholder')}
-                className="flex-1 h-10 px-3 rounded-xl border border-outline-variant text-xs focus:outline-none focus:border-primary"
+                placeholder={t('image.urlPlaceholder')}
+                className="flex-1 h-10 px-3 rounded-xl border border-outline-variant text-xs focus:outline-none focus:border-primary disabled:opacity-50"
               />
-              <label className="h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-xs font-bold text-on-surface inline-flex items-center gap-1.5 cursor-pointer shrink-0">
-                <ImagePlus className="w-4 h-4 text-primary dark:text-primary-fixed-dim" />
-                {t('activities.uploadImage')}
+              <label
+                className={`h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-xs font-bold text-on-surface inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
+                  uploadingImage || deletingImage ? 'opacity-60 pointer-events-none' : ''
+                }`}
+              >
+                {uploadingImage ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-primary dark:text-primary-fixed-dim" />
+                ) : (
+                  <ImagePlus className="w-4 h-4 text-primary dark:text-primary-fixed-dim" />
+                )}
+                {uploadingImage ? t('image.uploading') : t('activities.uploadImage')}
                 <input
                   type="file"
-                  accept="image/*"
+                  accept={ACCEPTED_IMAGE_INPUT}
+                  disabled={uploadingImage || deletingImage}
                   className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    const reader = new FileReader();
-                    reader.onload = () => {
-                      if (typeof reader.result === 'string') {
-                        setImageUrl(reader.result);
-                      }
-                    };
-                    reader.readAsDataURL(file);
-                  }}
+                  onChange={handleUploadImage}
                 />
               </label>
+              {(pendingImageFile || imageUrl.trim() || hasServerImage) && (
+                <button
+                  type="button"
+                  disabled={uploadingImage || deletingImage}
+                  onClick={() => void handleRemoveImage()}
+                  title={t('image.removeBtn')}
+                  aria-label={t('image.removeBtn')}
+                  className="h-10 px-2.5 rounded-xl border border-error/40 text-error dark:text-red-400 hover:bg-error-container/30 inline-flex items-center justify-center shrink-0 disabled:opacity-50"
+                >
+                  {deletingImage ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-4 h-4" />
+                  )}
+                </button>
+              )}
             </div>
+            {pendingImageFile ? (
+              <p className="text-[11px] font-semibold text-primary dark:text-primary-fixed-dim mt-1 truncate">
+                {t('image.queuedFile', { name: pendingImageFile.name })}
+              </p>
+            ) : null}
           </div>
 
           {/* MET Parameters Box */}
@@ -757,7 +911,7 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
           <div className="pt-4 flex justify-end gap-2.5 border-t border-outline-variant/30">
             <button
               type="button"
-              onClick={() => setModalOpen(false)}
+              onClick={closeModal}
               className="px-4 h-10 rounded-xl border border-outline-variant text-xs font-bold text-on-surface-variant hover:bg-surface-container"
             >
               {t('common.cancel')}

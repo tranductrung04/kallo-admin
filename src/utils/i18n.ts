@@ -1094,6 +1094,28 @@ const vi = {
   'activities.gpsOptGps': 'Có quãng đường (GPS ngoài trời)',
   'activities.gpsOptLaps': 'Đo vòng bơi / Laps',
   'activities.gpsOptNone': 'Không đo quãng đường',
+  'err.payloadTooLarge': 'Tệp tải lên vượt quá dung lượng cho phép (tối đa 2MB).',
+  'image.hintFormat': 'Định dạng JPEG hoặc PNG · Tối đa 2MB',
+  'image.urlLabel': 'Hoặc dán đường dẫn ảnh (HTTP/HTTPS)',
+  'image.urlPlaceholder': 'https://example.com/image.jpg',
+  'image.removeBtn': 'Xóa ảnh',
+  'image.uploading': 'Đang tải ảnh...',
+  'image.deleting': 'Đang xóa...',
+  'image.queuedFile': 'Ảnh sẽ được tải lên khi lưu: {name}',
+  'image.errEmptyTitle': 'Tệp ảnh rỗng',
+  'image.errEmptyDesc': 'Vui lòng chọn tệp ảnh hợp lệ.',
+  'image.errTypeTitle': 'Định dạng ảnh không hỗ trợ',
+  'image.errTypeDesc': 'Chỉ hỗ trợ tệp ảnh JPEG (.jpg, .jpeg) hoặc PNG (.png).',
+  'image.errSizeTitle': 'Ảnh vượt quá dung lượng',
+  'image.errSizeDesc': 'Kích thước ảnh tối đa là 2MB. Vui lòng chọn ảnh nhỏ hơn.',
+  'image.errUrlTitle': 'Đường dẫn ảnh không hợp lệ',
+  'image.errUrlDesc': 'URL ảnh phải bắt đầu bằng http:// hoặc https://.',
+  'image.uploadSuccess': 'Đã tải lên hình ảnh thành công',
+  'image.deleteSuccess': 'Đã xóa hình ảnh',
+  'image.pendingUploadFailed': 'Đã lưu dữ liệu nhưng tải ảnh lên thất bại',
+  'foods.imageFilterAll': 'Ảnh: Tất cả',
+  'foods.imageFilterHas': 'Có ảnh',
+  'foods.imageFilterMissing': 'Chưa có ảnh',
 } as const;
 
 export type TranslationKey = keyof typeof vi;
@@ -2168,6 +2190,28 @@ const en: Record<TranslationKey, string> = {
   'activities.gpsOptGps': 'Distance tracking (Outdoor GPS)',
   'activities.gpsOptLaps': 'Pool laps tracking',
   'activities.gpsOptNone': 'No distance tracking',
+  'err.payloadTooLarge': 'Uploaded file exceeds the maximum allowed size (2MB max).',
+  'image.hintFormat': 'JPEG or PNG format · Max 2MB',
+  'image.urlLabel': 'Or paste image URL (HTTP/HTTPS)',
+  'image.urlPlaceholder': 'https://example.com/image.jpg',
+  'image.removeBtn': 'Remove image',
+  'image.uploading': 'Uploading...',
+  'image.deleting': 'Removing...',
+  'image.queuedFile': 'Image queued for upload on save: {name}',
+  'image.errEmptyTitle': 'Empty image file',
+  'image.errEmptyDesc': 'Please select a valid image file.',
+  'image.errTypeTitle': 'Unsupported image format',
+  'image.errTypeDesc': 'Only JPEG (.jpg, .jpeg) and PNG (.png) images are supported.',
+  'image.errSizeTitle': 'Image file too large',
+  'image.errSizeDesc': 'Maximum image size is 2MB. Please choose a smaller file.',
+  'image.errUrlTitle': 'Invalid image URL',
+  'image.errUrlDesc': 'Image URL must start with http:// or https://.',
+  'image.uploadSuccess': 'Image uploaded successfully',
+  'image.deleteSuccess': 'Image removed',
+  'image.pendingUploadFailed': 'Saved item, but image upload failed',
+  'foods.imageFilterAll': 'Image: All',
+  'foods.imageFilterHas': 'Has image',
+  'foods.imageFilterMissing': 'Missing image',
 };
 
 export const TRANSLATIONS: Record<Locale, Record<TranslationKey, string>> = {
@@ -2190,7 +2234,31 @@ export function translate(
   return template;
 }
 
+const DOMAIN_VI_MAP: Record<string, string> = {
+  STAPLE: 'Tinh bột / Bánh mì',
+  NOODLE: 'Món nước / Bún phở',
+  RICE: 'Món chính / Cơm',
+  SOUP: 'Món canh / Súp',
+  MEAT: 'Thịt',
+  SEAFOOD: 'Hải sản',
+  VEGETABLE: 'Rau củ',
+  SNACK: 'Ăn nhẹ / Khai vị',
+  BEVERAGE: 'Đồ uống',
+  OTHER: 'Khác',
+};
+
 const DOMAIN_EN_MAP: Record<string, string> = {
+  // Backend FoodCategory enums
+  STAPLE: 'Staple / Bread',
+  NOODLE: 'Broth & Noodles',
+  RICE: 'Main / Rice',
+  SOUP: 'Soup',
+  MEAT: 'Meat',
+  SEAFOOD: 'Seafood',
+  VEGETABLE: 'Vegetables',
+  SNACK: 'Appetizer / Snack',
+  BEVERAGE: 'Beverage',
+  OTHER: 'Other',
   // Food Categories
   'Món nước': 'Broth & Noodles',
   'Món nước / Bún': 'Broth & Vermicelli',
@@ -2273,6 +2341,6 @@ const DOMAIN_EN_MAP: Record<string, string> = {
 };
 
 export function translateDomainLabel(value: string, lang: Locale): string {
-  if (lang === 'vi') return value;
+  if (lang === 'vi') return DOMAIN_VI_MAP[value] ?? value;
   return DOMAIN_EN_MAP[value] ?? value;
 }

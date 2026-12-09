@@ -16,6 +16,7 @@ import { TablePagination } from '../components/TablePagination';
 import { Switch } from '../components/Switch';
 import { useI18n } from '../contexts/LanguageContext';
 import { translateDomainLabel } from '../utils/i18n';
+import { BACKEND_FOOD_CATEGORIES } from '../api/springAdapter';
 
 interface FoodsViewProps {
   foods: FoodItem[];
@@ -27,6 +28,7 @@ interface FoodsViewProps {
     category: string;
     source: string;
     showHidden: boolean;
+    hasImage?: boolean;
     page: number;
     pageSize: number;
   }) => void;
@@ -51,6 +53,7 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [sourceFilter, setSourceFilter] = useState<'ALL' | FoodSource>('ALL');
+  const [hasImageFilter, setHasImageFilter] = useState<'ALL' | 'WITH_IMAGE' | 'WITHOUT_IMAGE'>('ALL');
   const [showHidden, setShowHidden] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(7);
@@ -62,14 +65,23 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
       category: categoryFilter,
       source: sourceFilter,
       showHidden,
+      hasImage:
+        hasImageFilter === 'WITH_IMAGE'
+          ? true
+          : hasImageFilter === 'WITHOUT_IMAGE'
+            ? false
+            : undefined,
       page,
       pageSize,
     });
-  }, [onQueryChange, search, categoryFilter, sourceFilter, showHidden, page, pageSize]);
+  }, [onQueryChange, search, categoryFilter, sourceFilter, showHidden, hasImageFilter, page, pageSize]);
 
   const categories = useMemo(
-    () => (serverCategories && serverCategories.length > 0 ? serverCategories : Array.from(new Set(foods.map((f) => f.category)))),
-    [serverCategories, foods]
+    () =>
+      serverCategories && serverCategories.length > 0
+        ? serverCategories
+        : [...BACKEND_FOOD_CATEGORIES],
+    [serverCategories]
   );
 
   const isServerPaged = typeof serverTotal === 'number' && Boolean(onQueryChange);
@@ -81,6 +93,8 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
       if (!showHidden && f.hidden) return false;
       if (categoryFilter !== 'ALL' && f.category !== categoryFilter) return false;
       if (sourceFilter !== 'ALL' && f.source !== sourceFilter) return false;
+      if (hasImageFilter === 'WITH_IMAGE' && !f.image?.trim()) return false;
+      if (hasImageFilter === 'WITHOUT_IMAGE' && Boolean(f.image?.trim())) return false;
       if (
         q &&
         !f.name.toLowerCase().includes(q) &&
@@ -92,7 +106,7 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
       }
       return true;
     });
-  }, [isServerPaged, foods, search, categoryFilter, sourceFilter, showHidden]);
+  }, [isServerPaged, foods, search, categoryFilter, sourceFilter, showHidden, hasImageFilter]);
 
   const totalItems = isServerPaged ? serverTotal! : filtered.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
@@ -214,6 +228,19 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
               <option value="system">{t('foods.sourceSystem')}</option>
               <option value="user">{t('foods.sourceUser')}</option>
               <option value="barcode">{t('foods.sourceBarcode')}</option>
+            </select>
+
+            <select
+              value={hasImageFilter}
+              onChange={(e) => {
+                setHasImageFilter(e.target.value as 'ALL' | 'WITH_IMAGE' | 'WITHOUT_IMAGE');
+                setPage(1);
+              }}
+              className="h-9 px-3 rounded-xl border border-outline-variant/60 bg-surface-container-lowest text-xs font-bold text-on-surface"
+            >
+              <option value="ALL">{t('foods.imageFilterAll')}</option>
+              <option value="WITH_IMAGE">{t('foods.imageFilterHas')}</option>
+              <option value="WITHOUT_IMAGE">{t('foods.imageFilterMissing')}</option>
             </select>
           </div>
 
