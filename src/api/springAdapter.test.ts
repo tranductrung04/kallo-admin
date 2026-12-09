@@ -4,6 +4,7 @@ import {
   buildAdminFoodPayload,
   buildApiUrl,
   buildCreateActivityTypePayload,
+  buildIngredientPayload,
   buildUpdateActivityTypePayload,
   extractSpringErrorMessage,
   fromBackendMealTypes,
@@ -24,6 +25,7 @@ import {
   normalizeFoodItem,
   normalizeFoodSubmission,
   normalizeGamificationOverview,
+  normalizeIngredientItem,
   normalizeKalloUser,
   normalizeListResult,
   normalizeNotificationAudienceEstimate,
@@ -869,4 +871,104 @@ test('food and activity payload builders map enums, strip data/blob URLs, and pr
     { version: 8, imageUrl: '' }
   );
   assert.equal(clearAct.imageUrl, '');
+});
+
+test('normalizeIngredientItem and buildIngredientPayload map real backend fields without mock defaults', () => {
+  const full = normalizeIngredientItem({
+    id: 'ing-1',
+    code: 'FISH',
+    name: 'Cá các loại',
+    caloriesPer100g: 206,
+    proteinPer100g: 22,
+    carbsPer100g: 0,
+    fatPer100g: 12,
+    fiberPer100g: 0,
+    sodiumPer100g: 61,
+    isAllergen: true,
+    active: true,
+    usageCount: 14,
+    version: 3,
+  });
+
+  assert.deepEqual(full, {
+    id: 'ing-1',
+    code: 'FISH',
+    name: 'Cá các loại',
+    kcal: 206,
+    protein: 22,
+    carb: 0,
+    fat: 12,
+    fiber: 0,
+    sodium: 61,
+    isAllergen: true,
+    active: true,
+    usedInDishes: 14,
+    version: 3,
+  });
+
+  const fullRecord = full as unknown as Record<string, unknown>;
+  for (const forbiddenKey of ['group', 'unit', 'allergens']) {
+    assert.equal(forbiddenKey in fullRecord, false, `Unexpected mock field ${forbiddenKey}`);
+  }
+
+  const minimal = normalizeIngredientItem({
+    id: 'ing-2',
+    code: 'FISH',
+    name: 'Cá các loại',
+  });
+  assert.equal(minimal.code, 'FISH');
+  assert.equal(minimal.name, 'Cá các loại');
+  assert.equal(minimal.kcal, 0);
+  assert.equal(minimal.isAllergen, false);
+  assert.equal(minimal.active, true);
+  assert.equal(minimal.usedInDishes, 0);
+  assert.equal(minimal.version, undefined);
+  assert.equal('group' in (minimal as unknown as Record<string, unknown>), false);
+  assert.equal('unit' in (minimal as unknown as Record<string, unknown>), false);
+
+  const createPayload = buildIngredientPayload({
+    code: '  salmon_fillet ',
+    name: '  Cá hồi Na Uy  ',
+    kcal: 208,
+    protein: 20,
+    carb: 0,
+    fat: 13,
+    fiber: 0,
+    sodium: 59,
+    isAllergen: true,
+    active: true,
+    version: 2,
+  });
+  assert.deepEqual(createPayload, {
+    code: 'SALMON_FILLET',
+    name: 'Cá hồi Na Uy',
+    caloriesPer100g: 208,
+    proteinPer100g: 20,
+    carbsPer100g: 0,
+    fatPer100g: 13,
+    fiberPer100g: 0,
+    sodiumPer100g: 59,
+    isAllergen: true,
+    active: true,
+  });
+  assert.equal('version' in createPayload, false);
+
+  const updatePayload = buildIngredientPayload(
+    {
+      code: 'FISH',
+      name: 'Cá các loại',
+      kcal: 206,
+      protein: 22,
+      carb: 0,
+      fat: 12,
+      fiber: 0,
+      sodium: 61,
+      isAllergen: true,
+      active: false,
+      version: 5,
+    },
+    { includeVersion: true }
+  );
+  assert.equal(updatePayload.version, 5);
+  assert.equal(updatePayload.active, false);
 });

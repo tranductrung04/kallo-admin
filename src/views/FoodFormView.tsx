@@ -125,7 +125,10 @@ export const FoodFormView: React.FC<FoodFormViewProps> = ({
     return availableIngredients.filter(
       (i) =>
         !ingredients.some((line) => line.ingredientId === i.id) &&
-        (!q || i.name.toLowerCase().includes(q) || i.id.toLowerCase().includes(q))
+        (!q ||
+          i.name.toLowerCase().includes(q) ||
+          i.code.toLowerCase().includes(q) ||
+          i.id.toLowerCase().includes(q))
     );
   }, [availableIngredients, ingredients, ingSearch]);
 

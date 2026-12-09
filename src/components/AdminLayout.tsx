@@ -251,7 +251,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         .filter((f) => (f.name ?? '').toLowerCase().includes(q) || (f.id ?? '').toLowerCase().includes(q))
         .slice(0, 3),
       ingredients: ingredients
-        .filter((i) => (i.name ?? '').toLowerCase().includes(q) || (i.id ?? '').toLowerCase().includes(q))
+        .filter(
+          (i) =>
+            (i.name ?? '').toLowerCase().includes(q) ||
+            (i.code ?? '').toLowerCase().includes(q) ||
+            (i.id ?? '').toLowerCase().includes(q)
+        )
         .slice(0, 3),
     };
   }, [searchQuery, users, foods, ingredients]);
@@ -550,8 +555,8 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
                         >
                           <div className="min-w-0">
                             <p className="text-xs font-bold text-on-surface truncate">{i.name}</p>
-                            <p className="text-[11px] text-on-surface-variant truncate">
-                              {translateDomainLabel(i.group, lang)}
+                            <p className="text-[11px] font-mono text-on-surface-variant truncate">
+                              {i.code || '—'}
                             </p>
                           </div>
                           <span className="text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 shrink-0" title={i.id}>

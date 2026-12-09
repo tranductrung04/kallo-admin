@@ -39,6 +39,7 @@ import {
   buildAdminFoodPayload,
   buildApiUrl,
   buildCreateActivityTypePayload,
+  buildIngredientPayload,
   buildUpdateActivityTypePayload,
   extractSpringErrorMessage,
   normalizeActivityTypeItem,
@@ -863,13 +864,18 @@ export const kalloApi = {
     };
   },
   createIngredient: async (item: Partial<IngredientItem>) => {
-    const raw = await requestRaw<unknown>('/admin/ingredients', { method: 'POST', body: JSON.stringify(item) });
+    const payload = buildIngredientPayload(item, { includeVersion: false });
+    const raw = await requestRaw<unknown>('/admin/ingredients', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
     return { item: normalizeIngredientItem(normalizeEntityResult<unknown>(raw, ['item', 'ingredient'])) };
   },
   updateIngredient: async (id: string, item: Partial<IngredientItem>) => {
+    const payload = buildIngredientPayload(item, { includeVersion: true });
     const raw = await requestRaw<unknown>(`/admin/ingredients/${normalizeIdForPath(id)}`, {
       method: 'PUT',
-      body: JSON.stringify(item),
+      body: JSON.stringify(payload),
     });
     return { item: normalizeIngredientItem(normalizeEntityResult<unknown>(raw, ['item', 'ingredient'])) };
   },

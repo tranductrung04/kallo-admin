@@ -639,20 +639,41 @@ export function normalizeIngredientItem(raw: unknown): IngredientItem {
   const i = isRecord(raw) ? raw : {};
   return {
     id: String(i.id ?? ''),
-    name: String(i.name ?? i.code ?? ''),
-    group: String(i.group ?? i.code ?? 'Chung'),
-    unit: String(i.unit ?? '100g'),
-    kcal: Number(i.kcal ?? i.caloriesPer100g ?? 0) || 0,
-    protein: Number(i.protein ?? i.proteinPer100g ?? 0) || 0,
-    carb: Number(i.carb ?? i.carbsPer100g ?? 0) || 0,
-    fat: Number(i.fat ?? i.fatPer100g ?? 0) || 0,
-    fiber: Number(i.fiber ?? i.fiberPer100g ?? 0) || 0,
-    sodium: Number(i.sodium ?? i.sodiumPer100g ?? 0) || 0,
+    code: String(i.code ?? ''),
+    name: String(i.name ?? ''),
+    kcal: Number(i.caloriesPer100g ?? i.kcal ?? 0) || 0,
+    protein: Number(i.proteinPer100g ?? i.protein ?? 0) || 0,
+    carb: Number(i.carbsPer100g ?? i.carb ?? 0) || 0,
+    fat: Number(i.fatPer100g ?? i.fat ?? 0) || 0,
+    fiber: Number(i.fiberPer100g ?? i.fiber ?? 0) || 0,
+    sodium: Number(i.sodiumPer100g ?? i.sodium ?? 0) || 0,
     isAllergen: Boolean(i.isAllergen ?? false),
-    allergens: Array.isArray(i.allergens) ? i.allergens : [],
     active: Boolean(i.active ?? i.isActive ?? true),
-    usedInDishes: Number(i.usedInDishes ?? i.usageCount ?? 0) || 0,
+    usedInDishes: Number(i.usageCount ?? i.usedInDishes ?? 0) || 0,
+    version: typeof i.version === 'number' ? i.version : undefined,
   };
+}
+
+export function buildIngredientPayload(
+  item: Partial<IngredientItem>,
+  options?: { includeVersion?: boolean }
+): Record<string, unknown> {
+  const payload: Record<string, unknown> = {
+    code: (item.code ?? '').trim().toUpperCase(),
+    name: (item.name ?? '').trim(),
+    caloriesPer100g: Math.max(0, Number(item.kcal ?? 0) || 0),
+    proteinPer100g: Math.max(0, Number(item.protein ?? 0) || 0),
+    carbsPer100g: Math.max(0, Number(item.carb ?? 0) || 0),
+    fatPer100g: Math.max(0, Number(item.fat ?? 0) || 0),
+    fiberPer100g: Math.max(0, Number(item.fiber ?? 0) || 0),
+    sodiumPer100g: Math.max(0, Number(item.sodium ?? 0) || 0),
+    isAllergen: Boolean(item.isAllergen ?? false),
+    active: item.active ?? true,
+  };
+  if (options?.includeVersion && typeof item.version === 'number') {
+    payload.version = item.version;
+  }
+  return payload;
 }
 
 const BACKEND_ACTIVITY_CATEGORY_MAP: Record<string, ActivityCategory> = {

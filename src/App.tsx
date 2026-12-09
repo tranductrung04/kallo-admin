@@ -1412,8 +1412,10 @@ export default function App() {
                         ? t('toast.ingAdded', { name: res.item.name })
                         : t('toast.ingUpdated', { name: res.item.name })
                     );
+                    return true;
                   } catch (err) {
                     showApiError(err);
+                    return false;
                   }
                 }}
                 onToggleActive={async (id) => {

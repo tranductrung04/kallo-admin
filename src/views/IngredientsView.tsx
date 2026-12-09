@@ -7,25 +7,13 @@ import { TablePagination } from '../components/TablePagination';
 import { RightSideDrawer } from '../components/RightSideDrawer';
 import { Switch } from '../components/Switch';
 import { useI18n } from '../contexts/LanguageContext';
-import { translateDomainLabel } from '../utils/i18n';
 
 interface IngredientsViewProps {
   ingredients: IngredientItem[];
-  onSaveIngredient: (ingredient: IngredientItem, isNew: boolean) => Promise<void> | void;
+  onSaveIngredient: (ingredient: IngredientItem, isNew: boolean) => Promise<boolean | void> | boolean | void;
   onToggleActive: (id: string) => Promise<void> | void;
   onNotify: (type: 'success' | 'error' | 'info' | 'warning', title: string, description?: string) => void;
 }
-
-const ALLERGEN_CHIPS = ['Hải sản giáp xác', 'Đậu phộng', 'Sữa bò / Lactose', 'Gluten', 'Trứng', 'Đậu nành', 'Hạt cây'];
-const INGREDIENT_GROUPS = [
-  'Thịt gia cầm',
-  'Thịt đỏ',
-  'Hải sản',
-  'Ngũ cốc & Hạt',
-  'Hạt & Đậu',
-  'Rau củ quả',
-  'Sữa & Chế phẩm',
-];
 
 export const IngredientsView: React.FC<IngredientsViewProps> = ({
   ingredients,
@@ -33,7 +21,7 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
   onToggleActive,
   onNotify,
 }) => {
-  const { lang, numberLocale, t } = useI18n();
+  const { numberLocale, t } = useI18n();
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [allergenFilter, setAllergenFilter] = useState<'ALL' | 'allergen' | 'safe'>('ALL');
@@ -47,12 +35,10 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
   const fetchSeqRef = useRef(0);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<IngredientItem | null>(null);
 
-  const [formId, setFormId] = useState('ING-1429');
+  const [formCode, setFormCode] = useState('');
   const [formName, setFormName] = useState('');
-  const [formGroup, setFormGroup] = useState('Thịt gia cầm');
-  const [formUnit, setFormUnit] = useState('100g');
   const [formKcal, setFormKcal] = useState(0);
   const [formProtein, setFormProtein] = useState(0);
   const [formCarb, setFormCarb] = useState(0);
@@ -60,7 +46,6 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
   const [formFiber, setFormFiber] = useState(0);
   const [formSodium, setFormSodium] = useState(0);
   const [formIsAllergen, setFormIsAllergen] = useState(false);
-  const [formAllergens, setFormAllergens] = useState<string[]>([]);
   const [formActive, setFormActive] = useState(true);
 
   const macroSum = Number((formProtein + formCarb + formFat).toFixed(1));
@@ -109,29 +94,24 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
   const safePage = Math.min(page, totalPages);
 
   const openCreateDrawer = () => {
-    setEditingId(null);
-    setFormId('');
+    setEditing(null);
+    setFormCode('');
     setFormName('');
-    setFormGroup('Rau củ quả');
-    setFormUnit('100g');
-    setFormKcal(42);
-    setFormProtein(2.5);
-    setFormCarb(7.0);
-    setFormFat(0.4);
-    setFormFiber(2.4);
-    setFormSodium(28);
+    setFormKcal(0);
+    setFormProtein(0);
+    setFormCarb(0);
+    setFormFat(0);
+    setFormFiber(0);
+    setFormSodium(0);
     setFormIsAllergen(false);
-    setFormAllergens([]);
     setFormActive(true);
     setDrawerOpen(true);
   };
 
   const openEditDrawer = (ing: IngredientItem) => {
-    setEditingId(ing.id);
-    setFormId(ing.id);
+    setEditing(ing);
+    setFormCode(ing.code);
     setFormName(ing.name);
-    setFormGroup(ing.group);
-    setFormUnit(ing.unit);
     setFormKcal(ing.kcal);
     setFormProtein(ing.protein);
     setFormCarb(ing.carb);
@@ -139,14 +119,13 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
     setFormFiber(ing.fiber);
     setFormSodium(ing.sodium);
     setFormIsAllergen(ing.isAllergen);
-    setFormAllergens(ing.allergens);
     setFormActive(ing.active);
     setDrawerOpen(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formName.trim()) return;
+    if (!formCode.trim() || !formName.trim()) return;
     if (macroInvalid) {
       onNotify(
         'error',
@@ -157,10 +136,9 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
     }
 
     const item: IngredientItem = {
-      id: formId,
+      id: editing ? editing.id : '',
+      code: formCode.trim().toUpperCase(),
       name: formName.trim(),
-      group: formGroup,
-      unit: formUnit,
       kcal: formKcal,
       protein: formProtein,
       carb: formCarb,
@@ -168,11 +146,12 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
       fiber: formFiber,
       sodium: formSodium,
       isAllergen: formIsAllergen,
-      allergens: formIsAllergen ? formAllergens : [],
       active: formActive,
-      usedInDishes: editingId ? ingredients.find((i) => i.id === editingId)?.usedInDishes ?? 0 : 0,
+      usedInDishes: editing ? editing.usedInDishes : 0,
+      ...(editing && typeof editing.version === 'number' ? { version: editing.version } : {}),
     };
-    await onSaveIngredient(item, !editingId);
+    const saved = await onSaveIngredient(item, !editing);
+    if (saved === false) return;
     setDrawerOpen(false);
     void fetchIngredients();
   };
@@ -204,7 +183,7 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
           </p>
         </div>
         <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5">
-          <p className="text-xs font-bold text-on-surface-variant">{t('ingredients.kpiInUse')}</p>
+          <p className="text-xs font-bold text-on-surface-variant">{t('ingredients.kpiActive')}</p>
           <p className="text-xl font-extrabold text-primary dark:text-primary-fixed-dim mt-1 tabular-nums">
             {ingredients.filter((i) => i.active).length.toLocaleString(numberLocale)}
           </p>
@@ -271,7 +250,7 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
               <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/30">
                 <th className="py-2.5 px-4 w-14 text-center">{t('common.colIndex')}</th>
                 <th className="py-2.5 px-4">{t('ingredients.colIngredient')}</th>
-                <th className="py-2.5 px-4">{t('ingredients.colGroup')}</th>
+                <th className="py-2.5 px-4">{t('ingredients.colCode')}</th>
                 <th className="py-2.5 px-4">{t('ingredients.colEnergy100')}</th>
                 <th className="py-2.5 px-4 min-w-[220px]">{t('foods.colMacro')}</th>
                 <th className="py-2.5 px-4">{t('ingredients.colAllergy')}</th>
@@ -294,8 +273,8 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
                   <td className="py-2 px-4">
                     <p className="font-bold text-on-surface">{ing.name}</p>
                   </td>
-                  <td className="py-2 px-4 text-on-surface-variant font-medium">
-                    {translateDomainLabel(ing.group, lang)}
+                  <td className="py-2 px-4 font-mono text-xs text-on-surface whitespace-nowrap">
+                    {ing.code || '—'}
                   </td>
                   <td className="py-2 px-4 font-extrabold tabular-nums">{ing.kcal} kcal</td>
                   <td className="py-2 px-4">
@@ -312,16 +291,9 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
                   </td>
                   <td className="py-2 px-4">
                     {ing.isAllergen ? (
-                      <div className="flex flex-wrap gap-1">
-                        {ing.allergens.map((a) => (
-                          <span
-                            key={a}
-                            className="px-2 py-0.5 rounded-full bg-error-container text-on-error-container text-[11px] font-bold"
-                          >
-                            {translateDomainLabel(a, lang)}
-                          </span>
-                        ))}
-                      </div>
+                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container text-[11px] font-bold">
+                        {t('ingredients.allergenBadge')}
+                      </span>
                     ) : (
                       <span className="text-xs text-outline">{t('common.none')}</span>
                     )}
@@ -380,52 +352,41 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
       <RightSideDrawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
-        title={editingId ? t('ingredients.drawerEditTitle') : t('ingredients.drawerCreateTitle')}
+        title={editing ? t('ingredients.drawerEditTitle') : t('ingredients.drawerCreateTitle')}
         subtitle={
           <p className="text-xs font-mono font-bold text-primary dark:text-primary-fixed-dim mt-0.5">
-            {t('common.systemCode', { code: formId })}
+            {t('common.systemCode', { code: formCode.trim().toUpperCase() || '—' })}
           </p>
         }
         closeAriaLabel={t('ingredients.drawerCloseAria')}
       >
 
             <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-on-surface mb-1.5">
-                  {t('ingredients.nameLabel')} <span className="text-error dark:text-red-400">*</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  placeholder={t('ingredients.namePlaceholder')}
-                  className="w-full h-10 px-3.5 rounded-xl border border-outline-variant text-sm focus:outline-none focus:border-primary"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-on-surface mb-1.5">{t('ingredients.colGroup')}</label>
-                  <select
-                    value={formGroup}
-                    onChange={(e) => setFormGroup(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-lowest text-on-surface text-xs font-bold"
-                  >
-                    {INGREDIENT_GROUPS.map((grp) => (
-                      <option key={grp} value={grp}>
-                        {translateDomainLabel(grp, lang)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-on-surface mb-1.5">{t('ingredients.unitLabel')}</label>
+                  <label className="block text-xs font-bold text-on-surface mb-1.5">
+                    {t('ingredients.codeLabel')} <span className="text-error dark:text-red-400">*</span>
+                  </label>
                   <input
                     type="text"
-                    value={formUnit}
-                    onChange={(e) => setFormUnit(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl border border-outline-variant text-xs font-bold"
+                    required
+                    value={formCode}
+                    onChange={(e) => setFormCode(e.target.value)}
+                    placeholder={t('ingredients.codePlaceholder')}
+                    className="w-full h-10 px-3 rounded-xl border border-outline-variant font-mono text-xs uppercase focus:outline-none focus:border-primary"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-on-surface mb-1.5">
+                    {t('ingredients.nameLabel')} <span className="text-error dark:text-red-400">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formName}
+                    onChange={(e) => setFormName(e.target.value)}
+                    placeholder={t('ingredients.namePlaceholder')}
+                    className="w-full h-10 px-3.5 rounded-xl border border-outline-variant text-sm focus:outline-none focus:border-primary"
                   />
                 </div>
               </div>
@@ -472,42 +433,14 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
                 </div>
               </div>
 
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-on-surface">{t('ingredients.allergenToggle')}</span>
-                  <Switch
-                    checked={formIsAllergen}
-                    onChange={setFormIsAllergen}
-                    ariaLabel={t('ingredients.allergenToggle')}
-                    tone="danger"
-                  />
-                </div>
-
-                {formIsAllergen && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {ALLERGEN_CHIPS.map((chip) => {
-                      const active = formAllergens.includes(chip);
-                      return (
-                        <button
-                          key={chip}
-                          type="button"
-                          onClick={() =>
-                            setFormAllergens((prev) =>
-                              prev.includes(chip) ? prev.filter((x) => x !== chip) : [...prev, chip]
-                            )
-                          }
-                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${
-                            active
-                              ? 'bg-error-container text-on-error-container border-error/40'
-                              : 'bg-surface-container-low text-on-surface-variant border-outline-variant/60'
-                          }`}
-                        >
-                          {translateDomainLabel(chip, lang)}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-on-surface">{t('ingredients.allergenToggle')}</span>
+                <Switch
+                  checked={formIsAllergen}
+                  onChange={setFormIsAllergen}
+                  ariaLabel={t('ingredients.allergenToggle')}
+                  tone="danger"
+                />
               </div>
 
               <div className="flex items-center justify-between pt-2 border-t border-outline-variant/30">
@@ -531,7 +464,7 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
                   type="submit"
                   className="px-5 h-10 rounded-xl bg-gradient-to-r from-primary to-primary-container text-white text-xs font-bold shadow-sm hover:opacity-95"
                 >
-                  {editingId ? t('ingredients.saveUpdate') : t('ingredients.createSubmit')}
+                  {editing ? t('ingredients.saveUpdate') : t('ingredients.createSubmit')}
                 </button>
               </div>
             </form>

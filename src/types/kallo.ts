@@ -148,9 +148,8 @@ export interface FoodSubmission {
 
 export interface IngredientItem {
   id: string;
+  code: string;
   name: string;
-  group: string;
-  unit: string;
   kcal: number;
   protein: number;
   carb: number;
@@ -158,9 +157,9 @@ export interface IngredientItem {
   fiber: number;
   sodium: number;
   isAllergen: boolean;
-  allergens: string[];
   active: boolean;
   usedInDishes: number;
+  version?: number;
 }
 
 export type BadgeRuleType =
