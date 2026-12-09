@@ -109,81 +109,81 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-3.5 lg:h-full lg:min-h-0">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="shrink-0 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-on-surface tracking-tight">{t('foods.title')}</h1>
-          <p className="text-[13.5px] text-on-surface-variant mt-1">{t('foods.subtitle')}</p>
+          <h1 className="text-xl font-extrabold text-on-surface tracking-tight">{t('foods.title')}</h1>
+          <p className="text-xs text-on-surface-variant mt-0.5">{t('foods.subtitle')}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => onNavigate('food-import')}
-            className="h-10 px-3.5 rounded-xl bg-surface-container-lowest border border-outline-variant/70 text-xs font-bold text-on-surface hover:bg-surface-container-low inline-flex items-center gap-1.5"
+            className="h-9 px-3.5 rounded-xl bg-surface-container-lowest border border-outline-variant/70 text-xs font-bold text-on-surface hover:bg-surface-container-low inline-flex items-center gap-1.5"
           >
-            <FileUp className="w-[18px] h-[18px] text-primary dark:text-primary-fixed-dim" />
+            <FileUp className="w-[17px] h-[17px] text-primary dark:text-primary-fixed-dim" />
             {t('foods.importBtn')}
           </button>
 
           <button
             type="button"
             onClick={() => onNavigate('food-review')}
-            className="h-10 px-3.5 rounded-xl bg-tertiary-fixed text-tertiary text-xs font-bold hover:opacity-95 inline-flex items-center gap-1.5"
+            className="h-9 px-3.5 rounded-xl bg-tertiary-fixed text-tertiary text-xs font-bold hover:opacity-95 inline-flex items-center gap-1.5"
           >
-            <ClipboardCheck className="w-[18px] h-[18px]" />
+            <ClipboardCheck className="w-[17px] h-[17px]" />
             <span className="tabular-nums">{t('foods.reviewBtn', { count: pendingReviewCount })}</span>
           </button>
 
           <button
             type="button"
             onClick={onCreateFood}
-            className="h-10 px-4 rounded-xl bg-gradient-to-r from-primary to-primary-container text-white text-xs font-bold shadow-sm shadow-primary/20 hover:opacity-95 inline-flex items-center gap-1.5"
+            className="h-9 px-4 rounded-xl bg-gradient-to-r from-primary to-primary-container text-white text-xs font-bold shadow-sm shadow-primary/20 hover:opacity-95 inline-flex items-center gap-1.5"
           >
-            <Plus className="w-[18px] h-[18px]" />
+            <Plus className="w-[17px] h-[17px]" />
             {t('foods.addBtn')}
           </button>
         </div>
       </div>
 
       {/* 4 KPI Tiles */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-4 sm:p-5">
+      <div className="shrink-0 grid grid-cols-2 xl:grid-cols-4 gap-3">
+        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5">
           <p className="text-xs font-bold text-on-surface-variant">{t('foods.kpiTotal')}</p>
-          <p className="text-2xl font-extrabold text-on-surface mt-2 tabular-nums">{totalItems.toLocaleString(numberLocale)}</p>
-          <p className="text-[11.5px] text-emerald-700 dark:text-emerald-400 font-semibold mt-1">{t('foods.kpiTotalSub')}</p>
+          <p className="text-xl font-extrabold text-on-surface mt-1 tabular-nums">{totalItems.toLocaleString(numberLocale)}</p>
+          <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold mt-0.5">{t('foods.kpiTotalSub')}</p>
         </div>
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-4 sm:p-5">
+        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5">
           <p className="text-xs font-bold text-on-surface-variant">{t('foods.kpiSystem')}</p>
-          <p className="text-2xl font-extrabold text-primary dark:text-primary-fixed-dim mt-2 tabular-nums">
+          <p className="text-xl font-extrabold text-primary dark:text-primary-fixed-dim mt-1 tabular-nums">
             {foods.filter((f) => f.source === 'system').length.toLocaleString(numberLocale)}
           </p>
-          <p className="text-[11.5px] text-on-surface-variant mt-1">{t('foods.kpiSystemSub')}</p>
+          <p className="text-[11px] text-on-surface-variant mt-0.5">{t('foods.kpiSystemSub')}</p>
         </div>
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-4 sm:p-5">
+        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5">
           <p className="text-xs font-bold text-on-surface-variant">{t('foods.kpiCommunity')}</p>
-          <p className="text-2xl font-extrabold text-sky-700 dark:text-sky-400 mt-2 tabular-nums">
+          <p className="text-xl font-extrabold text-sky-700 dark:text-sky-400 mt-1 tabular-nums">
             {foods.filter((f) => f.source === 'user').length.toLocaleString(numberLocale)}
           </p>
-          <p className="text-[11.5px] text-on-surface-variant mt-1">{t('foods.kpiCommunitySub')}</p>
+          <p className="text-[11px] text-on-surface-variant mt-0.5">{t('foods.kpiCommunitySub')}</p>
         </div>
         <button
           type="button"
           onClick={() => onNavigate('food-review')}
-          className="text-left rounded-2xl bg-surface-container-lowest border border-tertiary/30 p-4 sm:p-5 hover:border-tertiary transition-colors"
+          className="text-left rounded-2xl bg-surface-container-lowest border border-tertiary/30 px-4 py-2.5 hover:border-tertiary transition-colors"
         >
           <p className="text-xs font-bold text-on-surface-variant">{t('foods.kpiQueue')}</p>
-          <p className="text-2xl font-extrabold text-tertiary mt-2 tabular-nums">
+          <p className="text-xl font-extrabold text-tertiary mt-1 tabular-nums">
             {t('foods.kpiQueueCount', { count: pendingReviewCount })}
           </p>
-          <p className="text-[11.5px] text-tertiary font-bold mt-1">{t('foods.kpiQueueLink')}</p>
+          <p className="text-[11px] text-tertiary font-bold mt-0.5">{t('foods.kpiQueueLink')}</p>
         </button>
       </div>
 
       {/* Filters & Table */}
-      <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 overflow-hidden">
-        <div className="p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-3 border-b border-outline-variant/30">
+      <div className="flex-1 min-h-0 flex flex-col rounded-2xl bg-surface-container-lowest border border-outline-variant/35 overflow-hidden">
+        <div className="shrink-0 px-4 py-2.5 flex flex-col xl:flex-row xl:items-center justify-between gap-3 border-b border-outline-variant/30">
           <div className="flex flex-wrap items-center gap-2.5 flex-1">
             <div className="relative flex-1 min-w-[230px] max-w-md">
               <Search className="w-[18px] h-[18px] text-outline absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -195,7 +195,7 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
                   setPage(1);
                 }}
                 placeholder={t('foods.searchPlaceholder')}
-                className="w-full h-10 pl-10 pr-4 rounded-xl border border-outline-variant/60 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                className="w-full h-9 pl-10 pr-4 rounded-xl border border-outline-variant/60 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
               />
             </div>
 
@@ -205,7 +205,7 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
                 setCategoryFilter(e.target.value);
                 setPage(1);
               }}
-              className="h-10 px-3 rounded-xl border border-outline-variant/60 bg-surface-container-lowest text-xs font-bold text-on-surface"
+              className="h-9 px-3 rounded-xl border border-outline-variant/60 bg-surface-container-lowest text-xs font-bold text-on-surface"
             >
               <option value="ALL">{t('foods.allCategories')}</option>
               {categories.map((cat) => (
@@ -221,7 +221,7 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
                 setSourceFilter(e.target.value as 'ALL' | FoodSource);
                 setPage(1);
               }}
-              className="h-10 px-3 rounded-xl border border-outline-variant/60 bg-surface-container-lowest text-xs font-bold text-on-surface"
+              className="h-9 px-3 rounded-xl border border-outline-variant/60 bg-surface-container-lowest text-xs font-bold text-on-surface"
             >
               <option value="ALL">{t('foods.allSources')}</option>
               <option value="system">{t('foods.sourceSystem')}</option>
@@ -240,16 +240,16 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
           />
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="flex-1 min-h-0 overflow-auto">
           <table className="w-full text-left border-collapse">
-            <thead>
+            <thead className="sticky top-0 z-10 bg-surface-container-low">
               <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/30">
-                <th className="py-3.5 px-5">{t('foods.colFood')}</th>
-                <th className="py-3.5 px-4">{t('foods.colCategorySource')}</th>
-                <th className="py-3.5 px-4">{t('foods.colPortion')}</th>
-                <th className="py-3.5 px-4">{t('foods.colEnergy')}</th>
-                <th className="py-3.5 px-4 min-w-[220px]">{t('foods.colMacro')}</th>
-                <th className="py-3.5 px-5 text-right">{t('common.actions')}</th>
+                <th className="py-2.5 px-5">{t('foods.colFood')}</th>
+                <th className="py-2.5 px-4">{t('foods.colCategorySource')}</th>
+                <th className="py-2.5 px-4">{t('foods.colPortion')}</th>
+                <th className="py-2.5 px-4">{t('foods.colEnergy')}</th>
+                <th className="py-2.5 px-4 min-w-[220px]">{t('foods.colMacro')}</th>
+                <th className="py-2.5 px-5 text-right">{t('common.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/25 text-[13px]">
@@ -266,12 +266,12 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
                     key={f.id}
                     className={`hover:bg-surface-container-low/60 transition-colors ${f.hidden ? 'opacity-60' : ''}`}
                   >
-                    <td className="py-3.5 px-5">
+                    <td className="py-2 px-5">
                       <div className="flex items-center gap-3">
                         <SafeImage
                           src={f.image}
                           alt={primaryName}
-                          className="w-11 h-11 rounded-xl object-cover shrink-0 border border-outline-variant/30"
+                          className="w-9 h-9 rounded-xl object-cover shrink-0 border border-outline-variant/30"
                         />
                         <div>
                           <div className="flex items-center gap-1.5">
@@ -301,27 +301,27 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
                       </div>
                     </td>
 
-                    <td className="py-3.5 px-4">
+                    <td className="py-2 px-4">
                       <p className="font-semibold text-on-surface">{translateDomainLabel(f.category, lang)}</p>
-                      <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${badge.cls}`}>
+                      <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold ${badge.cls}`}>
                         {badge.label}
                       </span>
                     </td>
 
-                    <td className="py-3.5 px-4">
+                    <td className="py-2 px-4">
                       <p className="font-semibold text-on-surface">{f.portionLabel}</p>
                       <p className="text-xs text-on-surface-variant tabular-nums">{f.portionGrams}g</p>
                     </td>
 
-                    <td className="py-3.5 px-4">
+                    <td className="py-2 px-4">
                       <p className="font-extrabold text-on-surface tabular-nums">{f.kcalPer100g} kcal</p>
                       <p className="text-[11px] text-on-surface-variant tabular-nums">
                         {t('foods.perPortionApprox', { kcal: Math.round((f.kcalPer100g * f.portionGrams) / 100) })}
                       </p>
                     </td>
 
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center justify-between text-[11px] font-bold tabular-nums mb-1.5">
+                    <td className="py-2 px-4">
+                      <div className="flex items-center justify-between text-[11px] font-bold tabular-nums mb-1">
                         <span className="text-sky-700 dark:text-sky-300">P {f.proteinPer100g}g</span>
                         <span className="text-amber-700 dark:text-amber-300">C {f.carbPer100g}g</span>
                         <span className="text-rose-700 dark:text-rose-300">F {f.fatPer100g}g</span>
@@ -333,7 +333,7 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
                       </div>
                     </td>
 
-                    <td className="py-3.5 px-5 text-right">
+                    <td className="py-2 px-5 text-right">
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"

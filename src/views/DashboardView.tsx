@@ -932,9 +932,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         >
                           {u.name}
                         </button>
-                        <p className="text-xs text-on-surface-variant">
-                          <span className="font-mono" title={u.id}>{formatShortId(u.id)}</span> · {u.email}
-                        </p>
+                        <p className="text-xs text-on-surface-variant">{u.email}</p>
                       </div>
                     </div>
                   </td>

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   BadgeCheck,
@@ -21,7 +21,6 @@ import { kalloApi, UsersListResponse } from '../api/client';
 import { useI18n } from '../contexts/LanguageContext';
 import { SafeImage } from '../components/SafeImage';
 import { TablePagination } from '../components/TablePagination';
-import { formatShortId } from '../utils/formatId';
 import { RightSideDrawer } from '../components/RightSideDrawer';
 
 export interface CreateUserInput {
@@ -66,8 +65,15 @@ export const UsersView: React.FC<UsersViewProps> = ({
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState<'ALL' | UserRole>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'active' | 'locked'>('ALL');
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [openMenu, setOpenMenu] = useState<{
+    user: KalloUser;
+    top?: number;
+    bottom?: number;
+    right: number;
+  } | null>(null);
   const [colsOpen, setColsOpen] = useState(false);
+  const colsMenuRef = useRef<HTMLDivElement>(null);
+  const actionMenuRef = useRef<HTMLDivElement>(null);
   const [showVerifiedCol, setShowVerifiedCol] = useState(true);
   const [showCreatedCol, setShowCreatedCol] = useState(true);
   const [showLastLoginCol, setShowLastLoginCol] = useState(true);
@@ -83,6 +89,36 @@ export const UsersView: React.FC<UsersViewProps> = ({
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [newRole, setNewRole] = useState<UserRole>('USER');
   const [newGoal, setNewGoal] = useState<'' | GoalType>('');
+
+  useEffect(() => {
+    if (!openMenu && !colsOpen) return;
+    const handleMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (openMenu && actionMenuRef.current && !actionMenuRef.current.contains(target)) {
+        setOpenMenu(null);
+      }
+      if (colsOpen && colsMenuRef.current && !colsMenuRef.current.contains(target)) {
+        setColsOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenMenu(null);
+        setColsOpen(false);
+      }
+    };
+    const handleResize = () => {
+      setOpenMenu(null);
+    };
+    document.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleResize);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [openMenu, colsOpen]);
 
   useEffect(() => {
     if (!onQueryChange) return;
@@ -203,12 +239,12 @@ export const UsersView: React.FC<UsersViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-3.5 lg:h-full lg:min-h-0">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="shrink-0 flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-on-surface tracking-tight">{t('users.title')}</h1>
-          <p className="text-[13.5px] text-on-surface-variant mt-1">
+          <h1 className="text-xl font-extrabold text-on-surface tracking-tight">{t('users.title')}</h1>
+          <p className="text-xs text-on-surface-variant mt-0.5">
             {t('users.subtitle')}
           </p>
         </div>
@@ -218,30 +254,30 @@ export const UsersView: React.FC<UsersViewProps> = ({
             type="button"
             disabled={exporting}
             onClick={() => void handleExportCsv()}
-            className="h-10 px-4 rounded-xl bg-surface-container-lowest border border-outline-variant/60 text-xs font-bold text-on-surface hover:bg-surface-container-low inline-flex items-center gap-2 disabled:opacity-60"
+            className="h-9 px-3.5 rounded-xl bg-surface-container-lowest border border-outline-variant/60 text-xs font-bold text-on-surface hover:bg-surface-container-low inline-flex items-center gap-2 disabled:opacity-60"
           >
-            <Download className="w-[18px] h-[18px]" />
+            <Download className="w-[17px] h-[17px]" />
             {t('common.exportCsv')}
           </button>
           <button
             type="button"
             onClick={() => setAddModalOpen(true)}
-            className="h-10 px-4 rounded-xl bg-gradient-to-r from-primary to-primary-container text-white text-xs font-bold shadow-sm shadow-primary/20 hover:opacity-95 inline-flex items-center gap-2"
+            className="h-9 px-4 rounded-xl bg-gradient-to-r from-primary to-primary-container text-white text-xs font-bold shadow-sm shadow-primary/20 hover:opacity-95 inline-flex items-center gap-2"
           >
-            <UserPlus className="w-[18px] h-[18px]" />
+            <UserPlus className="w-[17px] h-[17px]" />
             {t('users.addBtn')}
           </button>
         </div>
       </div>
 
       {/* 4 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-4 sm:p-5">
+      <div className="shrink-0 grid grid-cols-2 xl:grid-cols-4 gap-3">
+        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5">
           <p className="text-xs font-bold text-on-surface-variant">{t('users.kpiTotal')}</p>
-          <p className="text-2xl font-extrabold text-on-surface mt-2 tabular-nums">
+          <p className="text-xl font-extrabold text-on-surface mt-1 tabular-nums">
             {serverStats ? serverStats.totalUsers.toLocaleString(numberLocale) : '…'}
           </p>
-          <p className="text-[11.5px] text-emerald-700 dark:text-emerald-400 font-semibold mt-1">
+          <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold mt-0.5">
             {serverStats
               ? t('users.kpiTotalSub', {
                   count: Math.max(0, serverStats.totalUsers - serverStats.adminCount).toLocaleString(numberLocale),
@@ -249,12 +285,12 @@ export const UsersView: React.FC<UsersViewProps> = ({
               : '—'}
           </p>
         </div>
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-4 sm:p-5">
+        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5">
           <p className="text-xs font-bold text-on-surface-variant">{t('users.kpiActive')}</p>
-          <p className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-2 tabular-nums">
+          <p className="text-xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-1 tabular-nums">
             {serverStats ? serverStats.activeUsers.toLocaleString(numberLocale) : '…'}
           </p>
-          <p className="text-[11.5px] text-on-surface-variant mt-1">
+          <p className="text-[11px] text-on-surface-variant mt-0.5">
             {serverStats
               ? t('users.kpiActiveSub', {
                   pct: formatPct(serverStats.activeUsers, serverStats.totalUsers, numberLocale),
@@ -262,12 +298,12 @@ export const UsersView: React.FC<UsersViewProps> = ({
               : '—'}
           </p>
         </div>
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-4 sm:p-5">
+        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5">
           <p className="text-xs font-bold text-on-surface-variant">{t('users.kpiLocked')}</p>
-          <p className="text-2xl font-extrabold text-error dark:text-red-400 mt-2 tabular-nums">
+          <p className="text-xl font-extrabold text-error dark:text-red-400 mt-1 tabular-nums">
             {serverStats ? serverStats.lockedCount.toLocaleString(numberLocale) : '…'}
           </p>
-          <p className="text-[11.5px] text-on-surface-variant mt-1">
+          <p className="text-[11px] text-on-surface-variant mt-0.5">
             {serverStats
               ? t('users.kpiLockedSub', {
                   pct: formatPct(serverStats.lockedCount, serverStats.totalUsers, numberLocale),
@@ -275,12 +311,12 @@ export const UsersView: React.FC<UsersViewProps> = ({
               : '—'}
           </p>
         </div>
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-4 sm:p-5">
+        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5">
           <p className="text-xs font-bold text-on-surface-variant">{t('users.kpiAdmins')}</p>
-          <p className="text-2xl font-extrabold text-primary dark:text-primary-fixed-dim mt-2 tabular-nums">
+          <p className="text-xl font-extrabold text-primary dark:text-primary-fixed-dim mt-1 tabular-nums">
             {serverStats ? serverStats.adminCount.toLocaleString(numberLocale) : '…'}
           </p>
-          <p className="text-[11.5px] text-on-surface-variant mt-1">
+          <p className="text-[11px] text-on-surface-variant mt-0.5">
             {serverStats
               ? t('users.kpiAdminsSub', {
                   pct: formatPct(serverStats.adminCount, serverStats.totalUsers, numberLocale),
@@ -291,8 +327,8 @@ export const UsersView: React.FC<UsersViewProps> = ({
       </div>
 
       {/* Filter Bar & Table */}
-      <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 overflow-visible">
-        <div className="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-outline-variant/30">
+      <div className="flex-1 min-h-0 flex flex-col rounded-2xl bg-surface-container-lowest border border-outline-variant/35 overflow-hidden">
+        <div className="shrink-0 relative z-20 px-4 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-outline-variant/30">
           <div className="flex flex-wrap items-center gap-2.5 flex-1">
             <div className="relative flex-1 min-w-[220px] max-w-sm">
               <Search className="w-[18px] h-[18px] text-outline absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -304,7 +340,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
                   setPage(1);
                 }}
                 placeholder={t('users.searchPlaceholder')}
-                className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-outline-variant/60 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                className="w-full h-9 pl-10 pr-3.5 rounded-xl border border-outline-variant/60 text-[13px] focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
               />
             </div>
 
@@ -314,7 +350,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
                 setRoleFilter(e.target.value as 'ALL' | UserRole);
                 setPage(1);
               }}
-              className="h-10 px-3 rounded-xl border border-outline-variant/60 bg-surface-container-lowest text-xs font-bold text-on-surface focus:outline-none focus:border-primary"
+              className="h-9 px-3 rounded-xl border border-outline-variant/60 bg-surface-container-lowest text-xs font-bold text-on-surface focus:outline-none focus:border-primary"
             >
               <option value="ALL">{t('users.allRoles')}</option>
               <option value="USER">USER</option>
@@ -327,7 +363,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
                 setStatusFilter(e.target.value as 'ALL' | 'active' | 'locked');
                 setPage(1);
               }}
-              className="h-10 px-3 rounded-xl border border-outline-variant/60 bg-surface-container-lowest text-xs font-bold text-on-surface focus:outline-none focus:border-primary"
+              className="h-9 px-3 rounded-xl border border-outline-variant/60 bg-surface-container-lowest text-xs font-bold text-on-surface focus:outline-none focus:border-primary"
             >
               <option value="ALL">{t('users.allStatuses')}</option>
               <option value="active">{t('common.active')}</option>
@@ -336,18 +372,18 @@ export const UsersView: React.FC<UsersViewProps> = ({
           </div>
 
           {/* Column Customization Popover */}
-          <div className="relative">
+          <div className="relative" ref={colsMenuRef}>
             <button
               type="button"
               onClick={() => setColsOpen((p) => !p)}
-              className="h-10 px-3.5 rounded-xl border border-outline-variant/60 text-xs font-bold text-on-surface-variant hover:bg-surface-container-low inline-flex items-center gap-1.5"
+              className="h-9 px-3.5 rounded-xl border border-outline-variant/60 text-xs font-bold text-on-surface-variant hover:bg-surface-container-low inline-flex items-center gap-1.5"
             >
               <Columns3 className="w-[17px] h-[17px]" />
               {t('users.customizeCols')}
             </button>
 
             {colsOpen && (
-              <div className="absolute right-0 top-11 w-52 rounded-xl bg-surface-container-lowest border border-outline-variant/50 shadow-xl p-3 z-30 space-y-2 text-xs">
+              <div className="absolute right-0 top-10 w-52 rounded-xl bg-surface-container-lowest border border-outline-variant/50 shadow-xl p-3 z-30 space-y-2 text-xs">
                 <p className="font-extrabold text-on-surface pb-1 border-b border-outline-variant/25">{t('users.showCols')}</p>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -381,29 +417,34 @@ export const UsersView: React.FC<UsersViewProps> = ({
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div
+          className="flex-1 min-h-0 overflow-auto"
+          onScroll={() => {
+            if (openMenu) setOpenMenu(null);
+          }}
+        >
           <table className="w-full text-left border-collapse">
-            <thead>
+            <thead className="sticky top-0 z-10 bg-surface-container-low">
               <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/30">
-                <th className="py-3.5 px-5">{t('users.colAccount')}</th>
-                <th className="py-3.5 px-4">{t('dash.colProvider')}</th>
-                {showVerifiedCol && <th className="py-3.5 px-4">{t('dash.colVerified')}</th>}
-                <th className="py-3.5 px-4">{t('users.colRole')}</th>
-                <th className="py-3.5 px-4">{t('dash.colStatus')}</th>
-                {showCreatedCol && <th className="py-3.5 px-4">{t('users.colCreated')}</th>}
-                {showLastLoginCol && <th className="py-3.5 px-4">{t('users.colLastLogin')}</th>}
-                <th className="py-3.5 px-5 text-right">{t('users.colActions')}</th>
+                <th className="py-2.5 px-5">{t('users.colAccount')}</th>
+                <th className="py-2.5 px-4">{t('dash.colProvider')}</th>
+                {showVerifiedCol && <th className="py-2.5 px-4">{t('dash.colVerified')}</th>}
+                <th className="py-2.5 px-4">{t('users.colRole')}</th>
+                <th className="py-2.5 px-4">{t('dash.colStatus')}</th>
+                {showCreatedCol && <th className="py-2.5 px-4">{t('users.colCreated')}</th>}
+                {showLastLoginCol && <th className="py-2.5 px-4">{t('users.colLastLogin')}</th>}
+                <th className="py-2.5 px-5 text-right">{t('users.colActions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/25 text-[13px]">
               {paged.map((u) => (
                 <tr key={u.id} className="hover:bg-surface-container-low/60 transition-colors">
-                  <td className="py-3.5 px-5">
+                  <td className="py-2 px-5">
                     <div className="flex items-center gap-3">
                       <SafeImage
                         src={u.avatar}
                         alt={u.name}
-                        className="w-9 h-9 rounded-full object-cover shrink-0"
+                        className="w-8 h-8 rounded-full object-cover shrink-0"
                         fallbackText={u.initials}
                         fallbackClassName="bg-primary-fixed text-primary dark:text-primary-fixed-dim text-xs"
                       />
@@ -415,14 +456,12 @@ export const UsersView: React.FC<UsersViewProps> = ({
                         >
                           {u.name}
                         </button>
-                        <p className="text-xs text-on-surface-variant">
-                          <span className="font-mono font-semibold text-primary dark:text-primary-fixed-dim" title={u.id}>{formatShortId(u.id)}</span> · {u.email}
-                        </p>
+                        <p className="text-xs text-on-surface-variant">{u.email}</p>
                       </div>
                     </div>
                   </td>
 
-                  <td className="py-3.5 px-4">
+                  <td className="py-2 px-4">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container text-xs font-semibold text-on-surface-variant">
                       {u.provider === 'google' ? (
                         <svg
@@ -455,7 +494,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
                   </td>
 
                   {showVerifiedCol && (
-                    <td className="py-3.5 px-4">
+                    <td className="py-2 px-4">
                       {u.verified ? (
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 text-xs font-bold whitespace-nowrap">
                           <BadgeCheck className="w-4 h-4 shrink-0" />
@@ -470,7 +509,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
                     </td>
                   )}
 
-                  <td className="py-3.5 px-4">
+                  <td className="py-2 px-4">
                     {u.role === 'ADMIN' ? (
                       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary text-white text-xs font-extrabold tracking-wide whitespace-nowrap shadow-xs">
                         <Shield className="w-3.5 h-3.5 shrink-0" />
@@ -483,7 +522,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
                     )}
                   </td>
 
-                  <td className="py-3.5 px-4">
+                  <td className="py-2 px-4">
                     {u.status === 'active' ? (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 text-xs font-bold whitespace-nowrap">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
@@ -497,76 +536,32 @@ export const UsersView: React.FC<UsersViewProps> = ({
                     )}
                   </td>
 
-                  {showCreatedCol && <td className="py-3.5 px-4 text-xs text-on-surface-variant tabular-nums">{u.createdAt || '—'}</td>}
-                  {showLastLoginCol && <td className="py-3.5 px-4 text-xs text-on-surface-variant tabular-nums">{u.lastLogin || '—'}</td>}
+                  {showCreatedCol && <td className="py-2 px-4 text-xs text-on-surface-variant tabular-nums">{u.createdAt || '—'}</td>}
+                  {showLastLoginCol && <td className="py-2 px-4 text-xs text-on-surface-variant tabular-nums">{u.lastLogin || '—'}</td>}
 
-                  <td className="py-3.5 px-5 text-right relative">
+                  <td className="py-2 px-5 text-right">
                     <button
                       type="button"
-                      onClick={() => setOpenMenuId((prev) => (prev === u.id ? null : u.id))}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onClick={(e) => {
+                        if (openMenu?.user.id === u.id) {
+                          setOpenMenu(null);
+                          return;
+                        }
+                        const rect = e.currentTarget.getBoundingClientRect();
+                        const openUpward = window.innerHeight - rect.bottom < 200;
+                        setOpenMenu({
+                          user: u,
+                          top: openUpward ? undefined : rect.bottom + 4,
+                          bottom: openUpward ? window.innerHeight - rect.top + 4 : undefined,
+                          right: Math.max(8, window.innerWidth - rect.right),
+                        });
+                      }}
                       className="w-8 h-8 rounded-lg hover:bg-surface-container inline-flex items-center justify-center text-on-surface-variant"
                       aria-label={t('users.openActionMenu')}
                     >
                       <MoreVertical className="w-5 h-5" />
                     </button>
-
-                    {openMenuId === u.id && (
-                      <div className="absolute right-5 top-12 w-48 rounded-xl bg-surface-container-lowest border border-outline-variant/50 shadow-xl p-1.5 z-30 text-left">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOpenMenuId(null);
-                            onOpenUserDetail(u.id);
-                          }}
-                          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container-low"
-                        >
-                          <Eye className="w-4 h-4 text-primary dark:text-primary-fixed-dim" />
-                          {t('users.menuDetail')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOpenMenuId(null);
-                            onAssignRole(u.id, u.role === 'ADMIN' ? 'USER' : 'ADMIN');
-                          }}
-                          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container-low"
-                        >
-                          <ShieldCheck className="w-4 h-4 text-primary dark:text-primary-fixed-dim" />
-                          {u.role === 'ADMIN' ? t('users.menuDemote') : t('users.menuPromote')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOpenMenuId(null);
-                            onRevokeSessions(u.id);
-                          }}
-                          className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container-low"
-                        >
-                          <MonitorOff className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                          {t('users.menuRevoke')}
-                        </button>
-                        <div className="my-1 border-t border-outline-variant/30" />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOpenMenuId(null);
-                            onToggleUserLock(u.id);
-                          }}
-                          className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold ${
-                            u.status === 'active'
-                              ? 'text-error dark:text-red-400 hover:bg-error-container/50'
-                              : 'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/15'
-                          }`}
-                        >
-                          {u.status === 'active' ? (
-                            <Lock className="w-4 h-4" />
-                          ) : (
-                            <LockOpen className="w-4 h-4" />
-                          )}
-                          {u.status === 'active' ? t('users.menuLock') : t('users.menuUnlock')}
-                        </button>
-                      </div>
-                    )}
                   </td>
                 </tr>
               ))}
@@ -594,6 +589,76 @@ export const UsersView: React.FC<UsersViewProps> = ({
           itemLabel={t('dash.itemUsers')}
         />
       </div>
+
+      {openMenu && (
+        <div
+          ref={actionMenuRef}
+          style={{
+            top: openMenu.top,
+            bottom: openMenu.bottom,
+            right: openMenu.right,
+          }}
+          className="fixed w-48 rounded-xl bg-surface-container-lowest border border-outline-variant/50 shadow-xl p-1.5 z-40 text-left"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              const target = openMenu.user;
+              setOpenMenu(null);
+              onOpenUserDetail(target.id);
+            }}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container-low"
+          >
+            <Eye className="w-4 h-4 text-primary dark:text-primary-fixed-dim" />
+            {t('users.menuDetail')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const target = openMenu.user;
+              setOpenMenu(null);
+              onAssignRole(target.id, target.role === 'ADMIN' ? 'USER' : 'ADMIN');
+            }}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container-low"
+          >
+            <ShieldCheck className="w-4 h-4 text-primary dark:text-primary-fixed-dim" />
+            {openMenu.user.role === 'ADMIN' ? t('users.menuDemote') : t('users.menuPromote')}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const target = openMenu.user;
+              setOpenMenu(null);
+              onRevokeSessions(target.id);
+            }}
+            className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container-low"
+          >
+            <MonitorOff className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            {t('users.menuRevoke')}
+          </button>
+          <div className="my-1 border-t border-outline-variant/30" />
+          <button
+            type="button"
+            onClick={() => {
+              const target = openMenu.user;
+              setOpenMenu(null);
+              onToggleUserLock(target.id);
+            }}
+            className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-bold ${
+              openMenu.user.status === 'active'
+                ? 'text-error dark:text-red-400 hover:bg-error-container/50'
+                : 'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/15'
+            }`}
+          >
+            {openMenu.user.status === 'active' ? (
+              <Lock className="w-4 h-4" />
+            ) : (
+              <LockOpen className="w-4 h-4" />
+            )}
+            {openMenu.user.status === 'active' ? t('users.menuLock') : t('users.menuUnlock')}
+          </button>
+        </div>
+      )}
 
       {/* Right-Side Add User Drawer */}
       <RightSideDrawer

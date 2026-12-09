@@ -155,54 +155,54 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-3.5 lg:h-full lg:min-h-0">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-on-surface tracking-tight">{t('ingredients.title')}</h1>
-          <p className="text-[13.5px] text-on-surface-variant mt-1">{t('ingredients.subtitle')}</p>
+          <h1 className="text-xl font-extrabold text-on-surface tracking-tight">{t('ingredients.title')}</h1>
+          <p className="text-xs text-on-surface-variant mt-0.5">{t('ingredients.subtitle')}</p>
         </div>
         <button
           type="button"
           onClick={openCreateDrawer}
-          className="h-10 px-4 rounded-xl bg-gradient-to-r from-primary to-primary-container text-white text-xs font-bold shadow-sm shadow-primary/20 hover:opacity-95 inline-flex items-center gap-1.5 self-start"
+          className="h-9 px-4 rounded-xl bg-gradient-to-r from-primary to-primary-container text-white text-xs font-bold shadow-sm shadow-primary/20 hover:opacity-95 inline-flex items-center gap-1.5 self-start"
         >
-          <Plus className="w-[18px] h-[18px]" />
+          <Plus className="w-[17px] h-[17px]" />
           {t('ingredients.addBtn')}
         </button>
       </div>
 
       {/* 4 KPI Cards */}
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-4">
+      <div className="shrink-0 grid grid-cols-2 xl:grid-cols-4 gap-3">
+        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5">
           <p className="text-xs font-bold text-on-surface-variant">{t('ingredients.kpiTotal')}</p>
-          <p className="text-2xl font-extrabold text-on-surface mt-1.5 tabular-nums">
+          <p className="text-xl font-extrabold text-on-surface mt-1 tabular-nums">
             {ingredients.length.toLocaleString(numberLocale)}
           </p>
         </div>
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-4">
+        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5">
           <p className="text-xs font-bold text-on-surface-variant">{t('ingredients.kpiInUse')}</p>
-          <p className="text-2xl font-extrabold text-primary dark:text-primary-fixed-dim mt-1.5 tabular-nums">
+          <p className="text-xl font-extrabold text-primary dark:text-primary-fixed-dim mt-1 tabular-nums">
             {ingredients.filter((i) => i.active).length.toLocaleString(numberLocale)}
           </p>
         </div>
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-4">
+        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5">
           <p className="text-xs font-bold text-on-surface-variant">{t('ingredients.kpiAllergen')}</p>
-          <p className="text-2xl font-extrabold text-amber-700 dark:text-amber-400 mt-1.5 tabular-nums">
+          <p className="text-xl font-extrabold text-amber-700 dark:text-amber-400 mt-1 tabular-nums">
             {ingredients.filter((i) => i.isAllergen).length.toLocaleString(numberLocale)}
           </p>
         </div>
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-4">
+        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5">
           <p className="text-xs font-bold text-on-surface-variant">{t('ingredients.kpiHidden')}</p>
-          <p className="text-2xl font-extrabold text-outline mt-1.5 tabular-nums">
+          <p className="text-xl font-extrabold text-outline mt-1 tabular-nums">
             {ingredients.filter((i) => !i.active).length.toLocaleString(numberLocale)}
           </p>
         </div>
       </div>
 
       {/* Table */}
-      <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 overflow-hidden">
-        <div className="p-4 sm:p-5 flex flex-wrap items-center gap-3 border-b border-outline-variant/30">
+      <div className="flex-1 min-h-0 flex flex-col rounded-2xl bg-surface-container-lowest border border-outline-variant/35 overflow-hidden">
+        <div className="shrink-0 px-4 py-2.5 flex flex-wrap items-center gap-3 border-b border-outline-variant/30">
           <div className="relative flex-1 min-w-[220px] max-w-sm">
             <Search className="w-[18px] h-[18px] text-outline absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -213,7 +213,7 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
                 setPage(1);
               }}
               placeholder={t('ingredients.searchPlaceholder')}
-              className="w-full h-10 pl-10 pr-3.5 rounded-xl border border-outline-variant/60 text-[13px] focus:outline-none focus:border-primary"
+              className="w-full h-9 pl-10 pr-3.5 rounded-xl border border-outline-variant/60 text-[13px] focus:outline-none focus:border-primary"
             />
           </div>
           <select
@@ -222,7 +222,7 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
               setAllergenFilter(e.target.value as 'ALL' | 'allergen' | 'safe');
               setPage(1);
             }}
-            className="h-10 px-3 rounded-xl border border-outline-variant/60 bg-surface-container-lowest text-xs font-bold"
+            className="h-9 px-3 rounded-xl border border-outline-variant/60 bg-surface-container-lowest text-xs font-bold"
           >
             <option value="ALL">{t('ingredients.allAllergens')}</option>
             <option value="allergen">{t('ingredients.hasAllergen')}</option>
@@ -234,7 +234,7 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
               setStatusFilter(e.target.value as 'ALL' | 'active' | 'inactive');
               setPage(1);
             }}
-            className="h-10 px-3 rounded-xl border border-outline-variant/60 bg-surface-container-lowest text-xs font-bold"
+            className="h-9 px-3 rounded-xl border border-outline-variant/60 bg-surface-container-lowest text-xs font-bold"
           >
             <option value="ALL">{t('ingredients.allStatuses')}</option>
             <option value="active">{t('common.enabled')}</option>
@@ -242,17 +242,17 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
           </select>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="flex-1 min-h-0 overflow-auto">
           <table className="w-full text-left border-collapse">
-            <thead>
+            <thead className="sticky top-0 z-10 bg-surface-container-low">
               <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/30">
-                <th className="py-3.5 px-5">{t('ingredients.colIngredient')}</th>
-                <th className="py-3.5 px-4">{t('ingredients.colGroup')}</th>
-                <th className="py-3.5 px-4">{t('ingredients.colEnergy100')}</th>
-                <th className="py-3.5 px-4 min-w-[220px]">{t('foods.colMacro')}</th>
-                <th className="py-3.5 px-4">{t('ingredients.colAllergy')}</th>
-                <th className="py-3.5 px-4">{t('ingredients.colActive')}</th>
-                <th className="py-3.5 px-5 text-right">{t('common.editShort')}</th>
+                <th className="py-2.5 px-5">{t('ingredients.colIngredient')}</th>
+                <th className="py-2.5 px-4">{t('ingredients.colGroup')}</th>
+                <th className="py-2.5 px-4">{t('ingredients.colEnergy100')}</th>
+                <th className="py-2.5 px-4 min-w-[220px]">{t('foods.colMacro')}</th>
+                <th className="py-2.5 px-4">{t('ingredients.colAllergy')}</th>
+                <th className="py-2.5 px-4">{t('ingredients.colActive')}</th>
+                <th className="py-2.5 px-5 text-right">{t('common.editShort')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/25 text-[13px]">
@@ -264,16 +264,16 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
 
                 return (
                 <tr key={ing.id} className="hover:bg-surface-container-low/50">
-                  <td className="py-3.5 px-5">
+                  <td className="py-2.5 px-5">
                     <p className="font-bold text-on-surface">{ing.name}</p>
                     <p className="text-xs font-mono text-primary dark:text-primary-fixed-dim font-semibold" title={ing.id}>#{formatShortId(ing.id)}</p>
                   </td>
-                  <td className="py-3.5 px-4 text-on-surface-variant font-medium">
+                  <td className="py-2.5 px-4 text-on-surface-variant font-medium">
                     {translateDomainLabel(ing.group, lang)}
                   </td>
-                  <td className="py-3.5 px-4 font-extrabold tabular-nums">{ing.kcal} kcal</td>
-                  <td className="py-3.5 px-4">
-                    <div className="flex items-center justify-between text-[11px] font-bold tabular-nums mb-1.5">
+                  <td className="py-2.5 px-4 font-extrabold tabular-nums">{ing.kcal} kcal</td>
+                  <td className="py-2.5 px-4">
+                    <div className="flex items-center justify-between text-[11px] font-bold tabular-nums mb-1">
                       <span className="text-sky-700 dark:text-sky-300">P {ing.protein}g</span>
                       <span className="text-amber-700 dark:text-amber-300">C {ing.carb}g</span>
                       <span className="text-rose-700 dark:text-rose-300">F {ing.fat}g</span>
@@ -284,7 +284,7 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
                       <div style={{ width: `${fPct}%` }} className="bg-rose-500" />
                     </div>
                   </td>
-                  <td className="py-3.5 px-4">
+                  <td className="py-2.5 px-4">
                     {ing.isAllergen ? (
                       <div className="flex flex-wrap gap-1">
                         {ing.allergens.map((a) => (
@@ -300,7 +300,7 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
                       <span className="text-xs text-outline">{t('common.none')}</span>
                     )}
                   </td>
-                  <td className="py-3.5 px-4 whitespace-nowrap">
+                  <td className="py-2.5 px-4 whitespace-nowrap">
                     <Switch
                       checked={ing.active}
                       onChange={() => onToggleActive(ing.id)}
@@ -309,7 +309,7 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
                       uncheckedLabel={t('common.inactive')}
                     />
                   </td>
-                  <td className="py-3.5 px-5 text-right">
+                  <td className="py-2.5 px-5 text-right">
                     <button
                       type="button"
                       onClick={() => openEditDrawer(ing)}

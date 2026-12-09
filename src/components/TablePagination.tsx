@@ -49,8 +49,8 @@ export const TablePagination: React.FC<TablePaginationProps> = ({
 
   return (
     <div
-      className={`border-t border-outline-variant/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-on-surface-variant bg-surface-container-lowest ${
-        compact ? 'px-3.5 py-3' : 'px-5 py-3.5'
+      className={`shrink-0 border-t border-outline-variant/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-on-surface-variant bg-surface-container-lowest ${
+        compact ? 'px-3.5 py-2' : 'px-4 py-2.5'
       }`}
     >
       {/* Range & Page Limit Selector */}

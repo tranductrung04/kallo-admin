@@ -18,7 +18,7 @@ import { useI18n } from '../contexts/LanguageContext';
 import { FoodItem, IngredientItem, KalloUser, NotificationItem, RouteId } from '../types/kallo';
 import { translateDomainLabel } from '../utils/i18n';
 import { formatShortId } from '../utils/formatId';
-import { getPathForRoute } from '../utils/routes';
+import { getPathForRoute, isViewportFitRoute } from '../utils/routes';
 import { ThemeMode } from '../utils/theme';
 import { AdminNotificationBell } from './AdminNotificationBell';
 import { AppIcon } from './AppIcon';
@@ -94,6 +94,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
 }) => {
   const { lang, t } = useI18n();
   const location = useLocation();
+  const fitViewport = isViewportFitRoute(activeRoute);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try {
@@ -267,7 +268,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
     <div className="flex flex-col h-full bg-surface-container-lowest border-r border-outline-variant/35">
       {/* Brand Header */}
       <div
-        className={`h-[68px] flex items-center border-b border-outline-variant/30 shrink-0 transition-all ${
+        className={`h-[60px] flex items-center border-b border-outline-variant/30 shrink-0 transition-all ${
           collapsed ? 'justify-center px-2' : 'px-5 gap-3'
         }`}
       >
@@ -385,7 +386,7 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
   );
 
   return (
-    <div className="min-h-screen bg-surface text-on-surface">
+    <div className={`min-h-screen bg-surface text-on-surface ${fitViewport ? 'lg:h-screen lg:overflow-hidden' : ''}`}>
       {/* Desktop Fixed Sidebar */}
       <aside
         className={`hidden lg:block fixed inset-y-0 left-0 z-30 transition-all duration-200 ease-in-out ${
@@ -411,11 +412,13 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
       {/* Main Content Wrapper */}
       <div
         className={`flex flex-col min-h-screen transition-all duration-200 ease-in-out ${
+          fitViewport ? 'lg:h-full lg:min-h-0 lg:overflow-hidden' : ''
+        } ${
           sidebarCollapsed ? 'lg:pl-[76px]' : 'lg:pl-[260px]'
         }`}
       >
         {/* Top Fixed Header */}
-        <header className="sticky top-0 z-20 h-[68px] bg-surface-container-lowest/90 backdrop-blur-md border-b border-outline-variant/35 px-4 sm:px-6 flex items-center justify-between gap-4">
+        <header className="sticky top-0 z-20 h-[60px] shrink-0 bg-surface-container-lowest/90 backdrop-blur-md border-b border-outline-variant/35 px-4 sm:px-6 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <button
               type="button"
@@ -656,7 +659,15 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-7 max-w-[1600px] w-full mx-auto">{children}</main>
+        <main
+          className={
+            fitViewport
+              ? 'flex-1 min-h-0 flex flex-col p-4 sm:px-5 lg:px-6 lg:py-4 max-w-[1600px] w-full mx-auto lg:overflow-hidden'
+              : 'flex-1 p-4 sm:p-6 lg:p-7 max-w-[1600px] w-full mx-auto'
+          }
+        >
+          {children}
+        </main>
       </div>
     </div>
   );

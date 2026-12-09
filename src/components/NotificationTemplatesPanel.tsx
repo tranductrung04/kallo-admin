@@ -45,7 +45,7 @@ export const NotificationTemplatesPanel: React.FC<NotificationTemplatesPanelProp
   const [templates, setTemplates] = useState<AdminNotificationTemplate[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(5);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
@@ -330,11 +330,11 @@ export const NotificationTemplatesPanel: React.FC<NotificationTemplatesPanelProp
   const toggleReasonError = toggleReason ? validateAdminReason(toggleReason) : null;
 
   return (
-    <div className="space-y-4">
+    <div className="flex-1 min-h-0 flex flex-col">
       {/* Main Card */}
-      <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 shadow-xs overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col rounded-2xl bg-surface-container-lowest border border-outline-variant/35 shadow-xs overflow-hidden">
         {/* Filter Bar */}
-        <div className="p-4 bg-surface-container-low/60 border-b border-outline-variant/25 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="shrink-0 px-4 py-2.5 bg-surface-container-low/60 border-b border-outline-variant/25 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex flex-1 flex-col sm:flex-row gap-2.5">
             <div className="relative flex-1 max-w-md">
               <Search className="w-[18px] h-[18px] text-outline absolute left-3 top-1/2 -translate-y-1/2" />
@@ -343,7 +343,7 @@ export const NotificationTemplatesPanel: React.FC<NotificationTemplatesPanelProp
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t('notifTpl.searchPlaceholder')}
-                className="w-full h-10 pl-9.5 pr-3 rounded-xl bg-surface-container-lowest border border-outline-variant/50 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                className="w-full h-9 pl-9.5 pr-3 rounded-xl bg-surface-container-lowest border border-outline-variant/50 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
               />
             </div>
 
@@ -354,7 +354,7 @@ export const NotificationTemplatesPanel: React.FC<NotificationTemplatesPanelProp
                 setStatusFilter(e.target.value as 'ALL' | 'ACTIVE' | 'INACTIVE');
                 setPage(1);
               }}
-              className="h-10 px-3 rounded-xl bg-surface-container-lowest border border-outline-variant/50 text-xs font-semibold text-on-surface focus:outline-none focus:border-primary"
+              className="h-9 px-3 rounded-xl bg-surface-container-lowest border border-outline-variant/50 text-xs font-semibold text-on-surface focus:outline-none focus:border-primary"
             >
               <option value="ALL">{t('notifTpl.statusAll')}</option>
               <option value="ACTIVE">{t('common.active')}</option>
@@ -364,18 +364,18 @@ export const NotificationTemplatesPanel: React.FC<NotificationTemplatesPanelProp
             <button
               type="button"
               onClick={() => void fetchTemplates()}
-              className="h-10 w-10 rounded-xl bg-surface-container-lowest border border-outline-variant/50 hover:bg-surface-container flex items-center justify-center text-on-surface-variant cursor-pointer"
+              className="h-9 w-9 rounded-xl bg-surface-container-lowest border border-outline-variant/50 hover:bg-surface-container flex items-center justify-center text-on-surface-variant cursor-pointer"
               title={t('notif.refreshTitle')}
               aria-label={t('notif.refreshTitle')}
             >
-              <RefreshCw className={`w-[18px] h-[18px] ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-[17px] h-[17px] ${loading ? 'animate-spin' : ''}`} />
             </button>
           </div>
 
           <button
             type="button"
             onClick={openCreateDrawer}
-            className="h-10 px-4 rounded-xl bg-primary text-white text-xs font-bold shadow-sm hover:opacity-95 flex items-center gap-2 cursor-pointer shrink-0"
+            className="h-9 px-4 rounded-xl bg-primary text-white text-xs font-bold shadow-sm hover:opacity-95 flex items-center gap-2 cursor-pointer shrink-0"
           >
             <Plus className="w-4 h-4" />
             {t('notifTpl.createBtn')}
@@ -383,19 +383,19 @@ export const NotificationTemplatesPanel: React.FC<NotificationTemplatesPanelProp
         </div>
 
         {/* Table */}
-        <div className="relative overflow-x-auto">
+        <div className="relative flex-1 min-h-0 overflow-auto">
           {loading && hasLoadedOnce && (
-            <div className="absolute top-0 inset-x-0 h-0.5 bg-primary/70 animate-pulse z-10 pointer-events-none" />
+            <div className="sticky top-0 inset-x-0 h-0.5 bg-primary/70 animate-pulse z-20 pointer-events-none" />
           )}
           <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-surface-container-low/50 border-b border-outline-variant/30 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
-                <th className="py-3.5 px-5">{t('notifTpl.colCode')}</th>
-                <th className="py-3.5 px-4">{t('notifTpl.colContent')}</th>
-                <th className="py-3.5 px-4">Deep Link</th>
-                <th className="py-3.5 px-4">{t('notifTpl.colUpdated')}</th>
-                <th className="py-3.5 px-4">{t('common.status')}</th>
-                <th className="py-3.5 px-5 text-right">{t('common.actions')}</th>
+            <thead className="sticky top-0 z-10 bg-surface-container-low">
+              <tr className="bg-surface-container-low border-b border-outline-variant/30 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
+                <th className="py-2.5 px-5">{t('notifTpl.colCode')}</th>
+                <th className="py-2.5 px-4">{t('notifTpl.colContent')}</th>
+                <th className="py-2.5 px-4">Deep Link</th>
+                <th className="py-2.5 px-4">{t('notifTpl.colUpdated')}</th>
+                <th className="py-2.5 px-4">{t('common.status')}</th>
+                <th className="py-2.5 px-5 text-right">{t('common.actions')}</th>
               </tr>
             </thead>
             <tbody
@@ -424,22 +424,22 @@ export const NotificationTemplatesPanel: React.FC<NotificationTemplatesPanelProp
               ) : (
                 templates.map((tpl) => (
                   <tr key={tpl.id} className="hover:bg-surface-container-low/50 transition-colors">
-                    <td className="py-4 px-5 align-top">
+                    <td className="py-2.5 px-5 align-top">
                       <span className="inline-flex px-2 py-0.5 rounded-md bg-primary-fixed text-primary dark:text-primary-fixed-dim text-[11px] font-mono font-bold">
                         {tpl.code}
                       </span>
-                      <p className="font-bold text-[13px] text-on-surface mt-1.5">{tpl.name}</p>
+                      <p className="font-bold text-[13px] text-on-surface mt-1">{tpl.name}</p>
                       {tpl.description && (
-                        <p className="text-[11px] text-on-surface-variant mt-0.5 line-clamp-2 max-w-xs">
+                        <p className="text-[11px] text-on-surface-variant mt-0.5 line-clamp-1 max-w-xs">
                           {tpl.description}
                         </p>
                       )}
                     </td>
 
-                    <td className="py-4 px-4 max-w-md align-top">
+                    <td className="py-2.5 px-4 max-w-md align-top">
                       <p className="font-bold text-on-surface leading-snug">{tpl.titleVi}</p>
-                      <p className="text-[11.5px] text-on-surface-variant mt-0.5 line-clamp-2">{tpl.bodyVi}</p>
-                      <div className="flex flex-wrap gap-1.5 mt-1.5">
+                      <p className="text-[11.5px] text-on-surface-variant mt-0.5 line-clamp-1">{tpl.bodyVi}</p>
+                      <div className="flex flex-wrap gap-1.5 mt-1">
                         {tpl.titleEn && (
                           <span className="px-1.5 py-0.5 rounded bg-surface-container text-[10px] font-bold text-on-surface-variant">
                             EN
@@ -453,7 +453,7 @@ export const NotificationTemplatesPanel: React.FC<NotificationTemplatesPanelProp
                       </div>
                     </td>
 
-                    <td className="py-4 px-4 align-top whitespace-nowrap">
+                    <td className="py-2.5 px-4 align-top whitespace-nowrap">
                       {tpl.deepLink ? (
                         <span className="font-mono text-[11px] text-primary dark:text-primary-fixed-dim">
                           {tpl.deepLink}
@@ -463,14 +463,14 @@ export const NotificationTemplatesPanel: React.FC<NotificationTemplatesPanelProp
                       )}
                     </td>
 
-                    <td className="py-4 px-4 align-top whitespace-nowrap">
+                    <td className="py-2.5 px-4 align-top whitespace-nowrap">
                       <p className="font-semibold text-on-surface tabular-nums">
                         {formatDateTimeVn(tpl.updatedAt, lang)}
                       </p>
                       <p className="text-[11px] text-on-surface-variant font-mono mt-0.5">v{tpl.version}</p>
                     </td>
 
-                    <td className="py-4 px-4 align-top whitespace-nowrap">
+                    <td className="py-2.5 px-4 align-top whitespace-nowrap">
                       <Switch
                         checked={tpl.active}
                         onChange={(nextActive) => {
@@ -483,7 +483,7 @@ export const NotificationTemplatesPanel: React.FC<NotificationTemplatesPanelProp
                       />
                     </td>
 
-                    <td className="py-4 px-5 align-top text-right whitespace-nowrap">
+                    <td className="py-2.5 px-5 align-top text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"

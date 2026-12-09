@@ -6,6 +6,7 @@ import {
   getPathForRoute,
   getSubmissionApprovePath,
   getUserDetailPath,
+  isViewportFitRoute,
   normalizeEntityId,
   resolveRouteIdFromPathname,
   ROUTE_PATHS,
@@ -82,4 +83,32 @@ test('resolveRouteIdFromPathname resolves static, dynamic, trailing-slash, and u
     'notification-create'
   );
   assert.equal(resolveRouteIdFromPathname('/unknown/page'), 'dashboard');
+});
+
+test('isViewportFitRoute enables single-viewport layout only for management list routes', () => {
+  const fitRoutes: RouteId[] = [
+    'users',
+    'foods',
+    'ingredients',
+    'activities',
+    'conditions',
+    'badges',
+    'notifications',
+  ];
+  const nonFitRoutes: RouteId[] = [
+    'dashboard',
+    'user-detail',
+    'food-form',
+    'food-import',
+    'food-review',
+    'notification-create',
+    'login',
+  ];
+
+  for (const r of fitRoutes) {
+    assert.equal(isViewportFitRoute(r), true, `Expected ${r} to be viewport-fit`);
+  }
+  for (const r of nonFitRoutes) {
+    assert.equal(isViewportFitRoute(r), false, `Expected ${r} not to be viewport-fit`);
+  }
 });

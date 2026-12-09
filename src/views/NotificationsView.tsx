@@ -74,7 +74,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
   const [campaigns, setCampaigns] = useState<PushCampaignItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(5);
   const [statusTab, setStatusTab] = useState<StatusTab>('ALL');
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -86,7 +86,13 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
   const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
   const fetchSeqRef = useRef(0);
 
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [openMenu, setOpenMenu] = useState<{
+    item: PushCampaignItem;
+    top?: number;
+    bottom?: number;
+    right: number;
+  } | null>(null);
+  const actionMenuRef = useRef<HTMLDivElement>(null);
   const [detailTarget, setDetailTarget] = useState<PushCampaignItem | null>(null);
 
   // Action Modals
@@ -106,6 +112,31 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
 
   const broadcastEnabled = audienceOptions?.broadcastEnabled ?? true;
   const largeThreshold = audienceOptions?.largeAudienceConfirmationThreshold ?? 500;
+
+  useEffect(() => {
+    if (!openMenu) return;
+    const handleMouseDown = (e: MouseEvent) => {
+      if (actionMenuRef.current && !actionMenuRef.current.contains(e.target as Node)) {
+        setOpenMenu(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenMenu(null);
+      }
+    };
+    const handleResize = () => {
+      setOpenMenu(null);
+    };
+    document.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', handleResize);
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [openMenu]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -346,14 +377,14 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
     dateTo !== '';
 
   return (
-    <div className="space-y-6" onClick={() => setOpenMenuId(null)}>
+    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0" onClick={() => setOpenMenu(null)}>
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+      <div className="shrink-0 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-on-surface tracking-tight">
+          <h1 className="text-xl font-extrabold text-on-surface tracking-tight">
             {t('notif.title')}
           </h1>
-          <p className="text-sm text-on-surface-variant mt-1">{t('notif.subtitle')}</p>
+          <p className="text-xs text-on-surface-variant mt-0.5">{t('notif.subtitle')}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -362,7 +393,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
             <button
               type="button"
               onClick={() => setMainTab('campaigns')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
                 mainTab === 'campaigns'
                   ? 'bg-surface-container-lowest text-primary dark:text-primary-fixed-dim shadow-xs'
                   : 'text-on-surface-variant hover:text-on-surface'
@@ -374,7 +405,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
             <button
               type="button"
               onClick={() => setMainTab('templates')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`px-3 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
                 mainTab === 'templates'
                   ? 'bg-surface-container-lowest text-primary dark:text-primary-fixed-dim shadow-xs'
                   : 'text-on-surface-variant hover:text-on-surface'
@@ -389,9 +420,9 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
             <button
               type="button"
               onClick={handleExportCsv}
-              className="h-10 px-3.5 rounded-xl border border-outline-variant/60 bg-surface-container-lowest hover:bg-surface-container-low text-xs font-bold text-on-surface flex items-center gap-2 transition-colors cursor-pointer"
+              className="h-9 px-3.5 rounded-xl border border-outline-variant/60 bg-surface-container-lowest hover:bg-surface-container-low text-xs font-bold text-on-surface flex items-center gap-2 transition-colors cursor-pointer"
             >
-              <Download className="w-[18px] h-[18px] text-on-surface-variant" />
+              <Download className="w-[17px] h-[17px] text-on-surface-variant" />
               {t('common.exportReport')}
             </button>
           )}
@@ -400,18 +431,18 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
             <button
               type="button"
               onClick={() => onCreateCampaign()}
-              className="h-10 px-4 rounded-xl bg-gradient-to-r from-primary to-primary-container text-white text-xs font-bold shadow-md shadow-primary/20 hover:opacity-95 flex items-center gap-2 transition-all cursor-pointer"
+              className="h-9 px-4 rounded-xl bg-gradient-to-r from-primary to-primary-container text-white text-xs font-bold shadow-md shadow-primary/20 hover:opacity-95 flex items-center gap-2 transition-all cursor-pointer"
             >
-              <BellPlus className="w-[18px] h-[18px]" />
+              <BellPlus className="w-[17px] h-[17px]" />
               {t('notif.createBtn')}
             </button>
           ) : (
             <button
               type="button"
               onClick={() => setTemplateCreateSignal((n) => n + 1)}
-              className="h-10 px-4 rounded-xl bg-gradient-to-r from-primary to-primary-container text-white text-xs font-bold shadow-md shadow-primary/20 hover:opacity-95 flex items-center gap-2 transition-all cursor-pointer"
+              className="h-9 px-4 rounded-xl bg-gradient-to-r from-primary to-primary-container text-white text-xs font-bold shadow-md shadow-primary/20 hover:opacity-95 flex items-center gap-2 transition-all cursor-pointer"
             >
-              <Plus className="w-[18px] h-[18px]" />
+              <Plus className="w-[17px] h-[17px]" />
               {t('notifTpl.createBtn')}
             </button>
           )}
@@ -420,7 +451,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
 
       {/* Broadcast Disabled Banner */}
       {audienceOptions && !audienceOptions.broadcastEnabled && (
-        <div className="rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 px-4 py-3 flex items-center gap-3 text-xs text-amber-900 dark:text-amber-200">
+        <div className="shrink-0 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 px-4 py-2 flex items-center gap-3 text-xs text-amber-900 dark:text-amber-200">
           <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
           <span className="font-semibold">{t('notif.broadcastDisabledBanner')}</span>
         </div>
@@ -436,64 +467,64 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
       ) : (
         <>
           {/* 4 Real KPI Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-            <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-5 shadow-xs">
+          <div className="shrink-0 grid grid-cols-2 xl:grid-cols-4 gap-3">
+            <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5 shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-on-surface-variant">{t('notif.kpiTotal')}</span>
-                <span className="w-9 h-9 rounded-xl bg-primary-fixed text-primary dark:text-primary-fixed-dim flex items-center justify-center">
-                  <Megaphone className="w-5 h-5" />
+                <span className="w-8 h-8 rounded-xl bg-primary-fixed text-primary dark:text-primary-fixed-dim flex items-center justify-center">
+                  <Megaphone className="w-4 h-4" />
                 </span>
               </div>
-              <p className="text-3xl font-extrabold text-on-surface mt-3 tabular-nums">
+              <p className="text-xl font-extrabold text-on-surface mt-1 tabular-nums">
                 {stats.total.toLocaleString(numberLocale)}
               </p>
-              <p className="text-xs font-semibold text-on-surface-variant mt-1.5">
+              <p className="text-[11px] font-semibold text-on-surface-variant mt-0.5">
                 {t('notif.kpiTotalRealSub')}
               </p>
             </div>
 
-            <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-5 shadow-xs">
+            <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5 shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-on-surface-variant">{t('notif.kpiSent')}</span>
-                <span className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400 flex items-center justify-center">
-                  <MailCheck className="w-5 h-5" />
+                <span className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400 flex items-center justify-center">
+                  <MailCheck className="w-4 h-4" />
                 </span>
               </div>
-              <p className="text-3xl font-extrabold text-on-surface mt-3 tabular-nums">{stats.completed}</p>
-              <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 mt-1.5 tabular-nums">
+              <p className="text-xl font-extrabold text-on-surface mt-1 tabular-nums">{stats.completed}</p>
+              <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">
                 {t('notif.kpiDeliveredSub', {
                   count: stats.deliveredSum.toLocaleString(numberLocale),
                 })}
               </p>
             </div>
 
-            <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-5 shadow-xs">
+            <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5 shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-on-surface-variant">{t('notif.kpiScheduled')}</span>
-                <span className="w-9 h-9 rounded-xl bg-tertiary-fixed text-tertiary flex items-center justify-center">
-                  <CalendarClock className="w-5 h-5" />
+                <span className="w-8 h-8 rounded-xl bg-tertiary-fixed text-tertiary flex items-center justify-center">
+                  <CalendarClock className="w-4 h-4" />
                 </span>
               </div>
-              <p className="text-3xl font-extrabold text-on-surface mt-3 tabular-nums">{stats.activeQueue}</p>
-              <p className="text-xs font-semibold text-tertiary mt-1.5">{t('notif.kpiScheduledSub')}</p>
+              <p className="text-xl font-extrabold text-on-surface mt-1 tabular-nums">{stats.activeQueue}</p>
+              <p className="text-[11px] font-semibold text-tertiary mt-0.5">{t('notif.kpiScheduledSub')}</p>
             </div>
 
-            <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-5 shadow-xs">
+            <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5 shadow-xs">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-on-surface-variant">{t('notif.kpiFailed')}</span>
-                <span className="w-9 h-9 rounded-xl bg-error-container text-on-error-container flex items-center justify-center">
-                  <AlertTriangle className="w-5 h-5" />
+                <span className="w-8 h-8 rounded-xl bg-error-container text-on-error-container flex items-center justify-center">
+                  <AlertTriangle className="w-4 h-4" />
                 </span>
               </div>
-              <p className="text-3xl font-extrabold text-on-surface mt-3 tabular-nums">{stats.failedCount}</p>
-              <p className="text-xs font-semibold text-on-surface-variant mt-1.5">{t('notif.kpiFailedSub')}</p>
+              <p className="text-xl font-extrabold text-on-surface mt-1 tabular-nums">{stats.failedCount}</p>
+              <p className="text-[11px] font-semibold text-on-surface-variant mt-0.5">{t('notif.kpiFailedSub')}</p>
             </div>
           </div>
 
           {/* Main Campaigns Card */}
-          <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 shadow-xs overflow-hidden">
+          <div className="flex-1 min-h-0 flex flex-col rounded-2xl bg-surface-container-lowest border border-outline-variant/35 shadow-xs overflow-hidden">
             {/* Status Tabs */}
-            <div className="px-5 pt-4 border-b border-outline-variant/30 flex flex-wrap items-center justify-between gap-3">
+            <div className="shrink-0 px-4 pt-1.5 border-b border-outline-variant/30 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-1 overflow-x-auto">
                 {statusTabs.map((tab) => {
                   const active = statusTab === tab.id;
@@ -505,7 +536,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                         setStatusTab(tab.id);
                         setPage(1);
                       }}
-                      className={`px-3 py-2.5 text-xs font-bold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+                      className={`px-3 py-2 text-xs font-bold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
                         active
                           ? 'border-primary text-primary dark:text-primary-fixed-dim'
                           : 'border-transparent text-on-surface-variant hover:text-on-surface'
@@ -516,14 +547,14 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                   );
                 })}
               </div>
-              <span className="text-xs font-semibold text-on-surface-variant pb-2 tabular-nums">
+              <span className="text-xs font-semibold text-on-surface-variant pb-1.5 tabular-nums">
                 {t('notif.showingCampaigns', { count: total })}
               </span>
             </div>
 
             {/* Filter Bar */}
-            <div className="p-4 bg-surface-container-low/60 border-b border-outline-variant/25 space-y-3">
-              <div className="flex flex-col xl:flex-row gap-3">
+            <div className="shrink-0 px-4 py-2.5 bg-surface-container-low/60 border-b border-outline-variant/25 space-y-2">
+              <div className="flex flex-col xl:flex-row gap-2.5">
                 <div className="relative flex-1 min-w-[220px]">
                   <Search className="w-[18px] h-[18px] text-outline absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
@@ -531,7 +562,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder={t('notif.searchPlaceholder')}
-                    className="w-full h-10 pl-9.5 pr-3 rounded-xl bg-surface-container-lowest border border-outline-variant/50 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                    className="w-full h-9 pl-9.5 pr-3 rounded-xl bg-surface-container-lowest border border-outline-variant/50 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
                   />
                 </div>
 
@@ -543,7 +574,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                       setTemplateFilter(e.target.value);
                       setPage(1);
                     }}
-                    className="h-10 px-3 rounded-xl bg-surface-container-lowest border border-outline-variant/50 text-xs font-semibold text-on-surface focus:outline-none focus:border-primary max-w-[210px]"
+                    className="h-9 px-3 rounded-xl bg-surface-container-lowest border border-outline-variant/50 text-xs font-semibold text-on-surface focus:outline-none focus:border-primary max-w-[210px]"
                   >
                     <option value="">{t('notif.filterAllTemplates')}</option>
                     {templates.map((tpl) => (
@@ -561,7 +592,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                       setDateFrom(e.target.value);
                       setPage(1);
                     }}
-                    className="h-10 px-3 rounded-xl bg-surface-container-lowest border border-outline-variant/50 text-xs font-semibold text-on-surface"
+                    className="h-9 px-3 rounded-xl bg-surface-container-lowest border border-outline-variant/50 text-xs font-semibold text-on-surface"
                   />
                   <span className="text-xs text-outline">→</span>
                   <input
@@ -572,7 +603,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                       setDateTo(e.target.value);
                       setPage(1);
                     }}
-                    className="h-10 px-3 rounded-xl bg-surface-container-lowest border border-outline-variant/50 text-xs font-semibold text-on-surface"
+                    className="h-9 px-3 rounded-xl bg-surface-container-lowest border border-outline-variant/50 text-xs font-semibold text-on-surface"
                   />
 
                   <select
@@ -582,7 +613,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                       setSort(e.target.value);
                       setPage(1);
                     }}
-                    className="h-10 px-3 rounded-xl bg-surface-container-lowest border border-outline-variant/50 text-xs font-semibold text-on-surface focus:outline-none focus:border-primary"
+                    className="h-9 px-3 rounded-xl bg-surface-container-lowest border border-outline-variant/50 text-xs font-semibold text-on-surface focus:outline-none focus:border-primary"
                   >
                     <option value="createdAt,desc">{t('notif.sortCreatedDesc')}</option>
                     <option value="scheduledAt,asc">{t('notif.sortScheduledAsc')}</option>
@@ -602,7 +633,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                       setDateTo('');
                       setPage(1);
                     }}
-                    className="h-10 px-3 rounded-xl bg-surface-container-lowest border border-outline-variant/50 hover:bg-surface-container text-xs font-bold text-on-surface-variant cursor-pointer disabled:opacity-40 disabled:pointer-events-none transition-opacity"
+                    className="h-9 px-3 rounded-xl bg-surface-container-lowest border border-outline-variant/50 hover:bg-surface-container text-xs font-bold text-on-surface-variant cursor-pointer disabled:opacity-40 disabled:pointer-events-none transition-opacity"
                   >
                     {t('badgeStats.clearFilters')}
                   </button>
@@ -610,11 +641,11 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => void fetchCampaigns()}
-                    className="h-10 w-10 rounded-xl bg-surface-container-lowest border border-outline-variant/50 hover:bg-surface-container flex items-center justify-center text-on-surface-variant cursor-pointer"
+                    className="h-9 w-9 rounded-xl bg-surface-container-lowest border border-outline-variant/50 hover:bg-surface-container flex items-center justify-center text-on-surface-variant cursor-pointer"
                     title={t('notif.refreshTitle')}
                     aria-label={t('notif.refreshTitle')}
                   >
-                    <RefreshCw className={`w-[18px] h-[18px] ${loading ? 'animate-spin' : ''}`} />
+                    <RefreshCw className={`w-[17px] h-[17px] ${loading ? 'animate-spin' : ''}`} />
                   </button>
                 </div>
               </div>
@@ -627,19 +658,24 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
             </div>
 
             {/* Table */}
-            <div className="relative overflow-x-auto">
+            <div
+              className="relative flex-1 min-h-0 overflow-auto"
+              onScroll={() => {
+                if (openMenu) setOpenMenu(null);
+              }}
+            >
               {loading && hasLoadedOnce && (
-                <div className="absolute top-0 inset-x-0 h-0.5 bg-primary/70 animate-pulse z-10 pointer-events-none" />
+                <div className="sticky top-0 inset-x-0 h-0.5 bg-primary/70 animate-pulse z-20 pointer-events-none" />
               )}
               <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-surface-container-low/50 border-b border-outline-variant/30 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
-                    <th className="py-3.5 px-5">{t('notif.colContent')}</th>
-                    <th className="py-3.5 px-4">{t('notif.colAudience')}</th>
-                    <th className="py-3.5 px-4">{t('notif.colSendTime')}</th>
-                    <th className="py-3.5 px-4 text-right">{t('notif.colDelivery')}</th>
-                    <th className="py-3.5 px-4">{t('common.status')}</th>
-                    <th className="py-3.5 px-5 text-right">{t('common.actions')}</th>
+                <thead className="sticky top-0 z-10 bg-surface-container-low">
+                  <tr className="bg-surface-container-low border-b border-outline-variant/30 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
+                    <th className="py-2.5 px-5">{t('notif.colContent')}</th>
+                    <th className="py-2.5 px-4">{t('notif.colAudience')}</th>
+                    <th className="py-2.5 px-4">{t('notif.colSendTime')}</th>
+                    <th className="py-2.5 px-4 text-right">{t('notif.colDelivery')}</th>
+                    <th className="py-2.5 px-4">{t('common.status')}</th>
+                    <th className="py-2.5 px-5 text-right">{t('common.actions')}</th>
                   </tr>
                 </thead>
                 <tbody
@@ -688,10 +724,10 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                           onClick={() => setDetailTarget(item)}
                           className="hover:bg-surface-container-low/50 transition-colors cursor-pointer"
                         >
-                          <td className="py-4 px-5 max-w-md">
+                          <td className="py-2.5 px-5 max-w-md">
                             <div className="flex items-start gap-3">
-                              <div className="w-10 h-10 rounded-xl bg-primary-fixed text-primary dark:text-primary-fixed-dim flex items-center justify-center shrink-0 mt-0.5">
-                                <Megaphone className="w-5 h-5" />
+                              <div className="w-9 h-9 rounded-xl bg-primary-fixed text-primary dark:text-primary-fixed-dim flex items-center justify-center shrink-0 mt-0.5">
+                                <Megaphone className="w-4 h-4" />
                               </div>
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-1.5">
@@ -717,7 +753,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                             </div>
                           </td>
 
-                          <td className="py-4 px-4">
+                          <td className="py-2.5 px-4">
                             {item.audienceFilter.scope === 'ALL' ? (
                               <span className="inline-flex px-2.5 py-1 rounded-lg bg-secondary-fixed text-on-secondary-fixed text-[11px] font-semibold">
                                 {t('notif.audAll')}
@@ -752,14 +788,14 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                             )}
                           </td>
 
-                          <td className="py-4 px-4 whitespace-nowrap">
+                          <td className="py-2.5 px-4 whitespace-nowrap">
                             <p className="font-semibold text-on-surface tabular-nums">
                               {formatDateTimeVn(primaryTimestamp, lang)}
                             </p>
                             <p className="text-[11px] text-on-surface-variant mt-0.5">{timeHint}</p>
                           </td>
 
-                          <td className="py-4 px-4 text-right whitespace-nowrap">
+                          <td className="py-2.5 px-4 text-right whitespace-nowrap">
                             <p className="font-extrabold text-on-surface tabular-nums">
                               {(item.targetedUsers > 0 ? item.targetedUsers : item.estimatedUsers).toLocaleString(
                                 numberLocale
@@ -780,15 +816,15 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                             </p>
                           </td>
 
-                          <td className="py-4 px-4 whitespace-nowrap">
+                          <td className="py-2.5 px-4 whitespace-nowrap">
                             {renderCampaignStatusBadge(item.status, t)}
                           </td>
 
                           <td
-                            className="py-4 px-5 text-right whitespace-nowrap"
+                            className="py-2.5 px-5 text-right whitespace-nowrap"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <div className="inline-flex items-center gap-1.5 relative">
+                            <div className="inline-flex items-center gap-1.5">
                               {isEditable && (
                                 <button
                                   type="button"
@@ -802,90 +838,27 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
 
                               <button
                                 type="button"
+                                onMouseDown={(e) => e.stopPropagation()}
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  setOpenMenuId((prev) => (prev === item.id ? null : item.id));
+                                  if (openMenu?.item.id === item.id) {
+                                    setOpenMenu(null);
+                                    return;
+                                  }
+                                  const rect = e.currentTarget.getBoundingClientRect();
+                                  const openUpward = window.innerHeight - rect.bottom < 220;
+                                  setOpenMenu({
+                                    item,
+                                    top: openUpward ? undefined : rect.bottom + 4,
+                                    bottom: openUpward ? window.innerHeight - rect.top + 4 : undefined,
+                                    right: Math.max(8, window.innerWidth - rect.right),
+                                  });
                                 }}
                                 className="w-8 h-8 rounded-lg hover:bg-surface-container flex items-center justify-center text-on-surface-variant cursor-pointer"
                                 aria-label={t('notif.actionMenuAria')}
                               >
                                 <MoreHorizontal className="w-[18px] h-[18px]" />
                               </button>
-
-                              {openMenuId === item.id && (
-                                <div
-                                  onClick={(e) => e.stopPropagation()}
-                                  className="absolute right-0 top-9 w-48 rounded-xl bg-surface-container-lowest border border-outline-variant/50 shadow-xl z-30 p-1.5 text-left"
-                                >
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setDetailTarget(item);
-                                      setOpenMenuId(null);
-                                    }}
-                                    className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container-low cursor-pointer"
-                                  >
-                                    <Eye className="w-4 h-4 text-primary dark:text-primary-fixed-dim" />
-                                    {t('common.viewDetails')}
-                                  </button>
-
-                                  {isEditable && (
-                                    <>
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setOpenMenuId(null);
-                                          onEditCampaign(item);
-                                        }}
-                                        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container-low cursor-pointer"
-                                      >
-                                        <Edit3 className="w-4 h-4 text-on-surface-variant" />
-                                        {t('common.edit')}
-                                      </button>
-                                      <button
-                                        type="button"
-                                        disabled={!broadcastEnabled}
-                                        onClick={() => {
-                                          setOpenMenuId(null);
-                                          openScheduleModal(item);
-                                        }}
-                                        className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container-low disabled:opacity-50 cursor-pointer"
-                                      >
-                                        <CalendarClock className="w-4 h-4 text-tertiary" />
-                                        {item.status === 'SCHEDULED'
-                                          ? t('notif.reschedule')
-                                          : t('notif.scheduleBtn')}
-                                      </button>
-                                    </>
-                                  )}
-
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setOpenMenuId(null);
-                                      onCreateCampaign({ cloneFrom: item });
-                                    }}
-                                    className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container-low cursor-pointer"
-                                  >
-                                    <Copy className="w-4 h-4 text-on-surface-variant" />
-                                    {t('notif.menuClone')}
-                                  </button>
-
-                                  {isEditable && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setOpenMenuId(null);
-                                        openCancelModal(item);
-                                      }}
-                                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-error dark:text-red-400 hover:bg-error-container/50 cursor-pointer"
-                                    >
-                                      <XCircle className="w-4 h-4" />
-                                      {t('notif.cancelCampaign')}
-                                    </button>
-                                  )}
-                                </div>
-                              )}
                             </div>
                           </td>
                         </tr>
@@ -905,10 +878,97 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                 setPageSize(size);
                 setPage(1);
               }}
-              pageSizeOptions={[10, 20, 50]}
+              pageSizeOptions={[5, 10, 20, 50]}
               itemLabel={t('notif.itemLabel')}
             />
           </div>
+
+          {openMenu && (
+            <div
+              ref={actionMenuRef}
+              onMouseDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+              style={{
+                top: openMenu.top,
+                bottom: openMenu.bottom,
+                right: openMenu.right,
+              }}
+              className="fixed w-48 rounded-xl bg-surface-container-lowest border border-outline-variant/50 shadow-xl z-40 p-1.5 text-left"
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  const target = openMenu.item;
+                  setOpenMenu(null);
+                  setDetailTarget(target);
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container-low cursor-pointer"
+              >
+                <Eye className="w-4 h-4 text-primary dark:text-primary-fixed-dim" />
+                {t('common.viewDetails')}
+              </button>
+
+              {(openMenu.item.status === 'DRAFT' || openMenu.item.status === 'SCHEDULED') && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = openMenu.item;
+                      setOpenMenu(null);
+                      onEditCampaign(target);
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container-low cursor-pointer"
+                  >
+                    <Edit3 className="w-4 h-4 text-on-surface-variant" />
+                    {t('common.edit')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!broadcastEnabled}
+                    onClick={() => {
+                      const target = openMenu.item;
+                      setOpenMenu(null);
+                      openScheduleModal(target);
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container-low disabled:opacity-50 cursor-pointer"
+                  >
+                    <CalendarClock className="w-4 h-4 text-tertiary" />
+                    {openMenu.item.status === 'SCHEDULED'
+                      ? t('notif.reschedule')
+                      : t('notif.scheduleBtn')}
+                  </button>
+                </>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  const target = openMenu.item;
+                  setOpenMenu(null);
+                  onCreateCampaign({ cloneFrom: target });
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-on-surface hover:bg-surface-container-low cursor-pointer"
+              >
+                <Copy className="w-4 h-4 text-on-surface-variant" />
+                {t('notif.menuClone')}
+              </button>
+
+              {(openMenu.item.status === 'DRAFT' || openMenu.item.status === 'SCHEDULED') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = openMenu.item;
+                    setOpenMenu(null);
+                    openCancelModal(target);
+                  }}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-error dark:text-red-400 hover:bg-error-container/50 cursor-pointer"
+                >
+                  <XCircle className="w-4 h-4" />
+                  {t('notif.cancelCampaign')}
+                </button>
+              )}
+            </div>
+          )}
         </>
       )}
 

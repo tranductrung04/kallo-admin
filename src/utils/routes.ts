@@ -17,6 +17,20 @@ export const ROUTE_PATHS: Record<RouteId, string> = {
   login: '/login',
 };
 
+export const VIEWPORT_FIT_ROUTES: ReadonlySet<RouteId> = new Set([
+  'users',
+  'foods',
+  'ingredients',
+  'activities',
+  'conditions',
+  'badges',
+  'notifications',
+]);
+
+export function isViewportFitRoute(route: RouteId): boolean {
+  return VIEWPORT_FIT_ROUTES.has(route);
+}
+
 export function normalizeEntityId(rawId: string): string {
   return decodeURIComponent(rawId).trim().replace(/^#/, '').toUpperCase();
 }

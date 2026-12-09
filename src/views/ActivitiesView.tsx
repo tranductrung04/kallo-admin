@@ -272,159 +272,158 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-3 lg:h-full lg:min-h-0">
       {/* Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+      <div className="shrink-0 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-on-surface tracking-tight">{t('activities.title')}</h1>
-          <p className="text-sm text-on-surface-variant mt-1">{t('activities.subtitle')}</p>
+          <h1 className="text-xl font-extrabold text-on-surface tracking-tight">{t('activities.title')}</h1>
+          <p className="text-xs text-on-surface-variant mt-0.5">{t('activities.subtitle')}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={handleExportCsv}
-            className="h-10 px-3.5 rounded-xl border border-outline-variant/60 bg-surface-container-lowest hover:bg-surface-container-low text-xs font-bold text-on-surface flex items-center gap-2"
+            className="h-9 px-3.5 rounded-xl border border-outline-variant/60 bg-surface-container-lowest hover:bg-surface-container-low text-xs font-bold text-on-surface flex items-center gap-2"
           >
-            <Download className="w-[18px] h-[18px] text-on-surface-variant" />
+            <Download className="w-[17px] h-[17px] text-on-surface-variant" />
             {t('common.exportData')}
           </button>
           <button
             type="button"
             onClick={openCreateModal}
-            className="h-10 px-4 rounded-xl bg-gradient-to-r from-primary to-primary-container text-white text-xs font-bold shadow-md shadow-primary/20 hover:opacity-95 flex items-center gap-2"
+            className="h-9 px-4 rounded-xl bg-gradient-to-r from-primary to-primary-container text-white text-xs font-bold shadow-md shadow-primary/20 hover:opacity-95 flex items-center gap-2"
           >
-            <Plus className="w-[18px] h-[18px]" />
+            <Plus className="w-[17px] h-[17px]" />
             {t('activities.addBtn')}
           </button>
         </div>
       </div>
 
       {/* 4 KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-5 shadow-xs">
+      <div className="shrink-0 grid grid-cols-2 xl:grid-cols-4 gap-3">
+        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-on-surface-variant">{t('activities.kpiTotal')}</span>
-            <span className="w-9 h-9 rounded-xl bg-primary-fixed text-primary dark:text-primary-fixed-dim flex items-center justify-center">
-              <Activity className="w-5 h-5" />
+            <span className="w-8 h-8 rounded-xl bg-primary-fixed text-primary dark:text-primary-fixed-dim flex items-center justify-center">
+              <Activity className="w-4 h-4" />
             </span>
           </div>
-          <p className="text-3xl font-extrabold text-on-surface mt-3 tabular-nums">{stats.total}</p>
-          <p className="text-xs font-semibold text-on-surface-variant mt-1.5">{t('activities.kpiTotalSub')}</p>
+          <p className="text-xl font-extrabold text-on-surface mt-1 tabular-nums">{stats.total}</p>
+          <p className="text-[11px] font-semibold text-on-surface-variant mt-0.5">{t('activities.kpiTotalSub')}</p>
         </div>
 
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-5 shadow-xs">
+        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-on-surface-variant">{t('activities.kpiPopular')}</span>
-            <span className="w-9 h-9 rounded-xl bg-tertiary-fixed text-tertiary flex items-center justify-center">
-              <Dumbbell className="w-5 h-5" />
+            <span className="w-8 h-8 rounded-xl bg-tertiary-fixed text-tertiary flex items-center justify-center">
+              <Dumbbell className="w-4 h-4" />
             </span>
           </div>
-          <p className="text-2xl font-extrabold text-on-surface mt-3">{t('activities.kpiPopularVal')}</p>
-          <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 mt-2">{t('activities.kpiPopularSub')}</p>
+          <p className="text-xl font-extrabold text-on-surface mt-1">{t('activities.kpiPopularVal')}</p>
+          <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">{t('activities.kpiPopularSub')}</p>
         </div>
 
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-5 shadow-xs">
+        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-on-surface-variant">{t('activities.kpiAvgMet')}</span>
-            <span className="w-9 h-9 rounded-xl bg-secondary-fixed text-primary dark:text-primary-fixed-dim flex items-center justify-center">
-              <Flame className="w-5 h-5" />
+            <span className="w-8 h-8 rounded-xl bg-secondary-fixed text-primary dark:text-primary-fixed-dim flex items-center justify-center">
+              <Flame className="w-4 h-4" />
             </span>
           </div>
-          <p className="text-3xl font-extrabold text-on-surface mt-3 tabular-nums">{stats.avgMet} METs</p>
-          <p className="text-xs font-semibold text-on-surface-variant mt-1.5">{t('activities.kpiAvgMetSub')}</p>
+          <p className="text-xl font-extrabold text-on-surface mt-1 tabular-nums">{stats.avgMet} METs</p>
+          <p className="text-[11px] font-semibold text-on-surface-variant mt-0.5">{t('activities.kpiAvgMetSub')}</p>
         </div>
 
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-5 shadow-xs">
+        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-on-surface-variant">{t('activities.kpiGps')}</span>
-            <span className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400 flex items-center justify-center">
-              <Navigation className="w-5 h-5" />
+            <span className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400 flex items-center justify-center">
+              <Navigation className="w-4 h-4" />
             </span>
           </div>
-          <p className="text-3xl font-extrabold text-on-surface mt-3 tabular-nums">{stats.gpsCount}</p>
-          <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 mt-1.5">{t('activities.kpiGpsSub')}</p>
+          <p className="text-xl font-extrabold text-on-surface mt-1 tabular-nums">{stats.gpsCount}</p>
+          <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">{t('activities.kpiGpsSub')}</p>
         </div>
       </div>
 
-      {/* Filter Toolbar */}
-      <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-4 shadow-xs flex flex-col lg:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="w-[18px] h-[18px] text-outline absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            placeholder={t('activities.searchPlaceholder')}
-            className="w-full h-10 pl-9.5 pr-3 rounded-xl bg-surface-container-low border border-outline-variant/50 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
-          />
+      {/* Filter Toolbar & Table Card */}
+      <div className="flex-1 min-h-0 flex flex-col rounded-2xl bg-surface-container-lowest border border-outline-variant/35 shadow-xs overflow-hidden">
+        <div className="shrink-0 px-4 py-2.5 border-b border-outline-variant/30 flex flex-col lg:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="w-[18px] h-[18px] text-outline absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder={t('activities.searchPlaceholder')}
+              className="w-full h-9 pl-9.5 pr-3 rounded-xl bg-surface-container-low border border-outline-variant/50 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              value={groupFilter}
+              onChange={(e) => {
+                setGroupFilter(e.target.value as 'all' | ActivityCategory);
+                setPage(1);
+              }}
+              className="h-9 px-3 rounded-xl bg-surface-container-low border border-outline-variant/50 text-xs font-semibold"
+            >
+              <option value="all">{t('activities.groupAll')}</option>
+              {CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {translateDomainLabel(cat, lang)}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as 'all' | 'active' | 'inactive');
+                setPage(1);
+              }}
+              className="h-9 px-3 rounded-xl bg-surface-container-low border border-outline-variant/50 text-xs font-semibold"
+            >
+              <option value="all">{t('activities.statusAll')}</option>
+              <option value="active">{t('activities.statusActive')}</option>
+              <option value="inactive">{t('activities.statusInactive')}</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setGroupFilter('all');
+                setStatusFilter('all');
+                setPage(1);
+              }}
+              className="h-9 px-3 rounded-xl border border-outline-variant/50 hover:bg-surface-container text-xs font-bold text-on-surface-variant flex items-center gap-1"
+            >
+              <RotateCcw className="w-4 h-4" />
+              {t('common.reset')}
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <select
-            value={groupFilter}
-            onChange={(e) => {
-              setGroupFilter(e.target.value as 'all' | ActivityCategory);
-              setPage(1);
-            }}
-            className="h-10 px-3 rounded-xl bg-surface-container-low border border-outline-variant/50 text-xs font-semibold"
-          >
-            <option value="all">{t('activities.groupAll')}</option>
-            {CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {translateDomainLabel(cat, lang)}
-              </option>
-            ))}
-          </select>
-
-          <select
-            value={statusFilter}
-            onChange={(e) => {
-              setStatusFilter(e.target.value as 'all' | 'active' | 'inactive');
-              setPage(1);
-            }}
-            className="h-10 px-3 rounded-xl bg-surface-container-low border border-outline-variant/50 text-xs font-semibold"
-          >
-            <option value="all">{t('activities.statusAll')}</option>
-            <option value="active">{t('activities.statusActive')}</option>
-            <option value="inactive">{t('activities.statusInactive')}</option>
-          </select>
-
-          <button
-            type="button"
-            onClick={() => {
-              setSearch('');
-              setGroupFilter('all');
-              setStatusFilter('all');
-              setPage(1);
-            }}
-            className="h-10 px-3 rounded-xl border border-outline-variant/50 hover:bg-surface-container text-xs font-bold text-on-surface-variant flex items-center gap-1"
-          >
-            <RotateCcw className="w-4 h-4" />
-            {t('common.reset')}
-          </button>
-        </div>
-      </div>
-
-      {/* Table */}
-      <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="flex-1 min-h-0 overflow-auto">
           <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-surface-container-low/60 border-b border-outline-variant/30 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
-                <th className="py-3.5 px-4 w-12 text-center">#</th>
-                <th className="py-3.5 px-4">{t('activities.colCode')}</th>
-                <th className="py-3.5 px-4">{t('activities.colName')}</th>
-                <th className="py-3.5 px-4">{t('activities.colGroup')}</th>
-                <th className="py-3.5 px-3 text-right">{t('activities.colMetLight')}</th>
-                <th className="py-3.5 px-3 text-right text-primary dark:text-primary-fixed-dim">{t('activities.colMetMod')}</th>
-                <th className="py-3.5 px-3 text-right">{t('activities.colMetVig')}</th>
-                <th className="py-3.5 px-3 text-center">{t('activities.colOrder')}</th>
-                <th className="py-3.5 px-4">{t('common.status')}</th>
-                <th className="py-3.5 px-5 text-right">{t('common.actions')}</th>
+            <thead className="sticky top-0 z-10 bg-surface-container-low">
+              <tr className="bg-surface-container-low border-b border-outline-variant/30 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
+                <th className="py-2.5 px-4 w-12 text-center">#</th>
+                <th className="py-2.5 px-4">{t('activities.colCode')}</th>
+                <th className="py-2.5 px-4">{t('activities.colName')}</th>
+                <th className="py-2.5 px-4">{t('activities.colGroup')}</th>
+                <th className="py-2.5 px-3 text-right">{t('activities.colMetLight')}</th>
+                <th className="py-2.5 px-3 text-right text-primary dark:text-primary-fixed-dim">{t('activities.colMetMod')}</th>
+                <th className="py-2.5 px-3 text-right">{t('activities.colMetVig')}</th>
+                <th className="py-2.5 px-3 text-center">{t('activities.colOrder')}</th>
+                <th className="py-2.5 px-4">{t('common.status')}</th>
+                <th className="py-2.5 px-5 text-right">{t('common.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/25 text-xs">
@@ -437,18 +436,18 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
               ) : (
                 pagedActivities.map((item, idx) => (
                   <tr key={item.id} className="hover:bg-surface-container-low/50 transition-colors">
-                    <td className="py-3.5 px-4 text-center font-bold text-outline tabular-nums">
+                    <td className="py-2 px-4 text-center font-bold text-outline tabular-nums">
                       {(safePage - 1) * pageSize + idx + 1}
                     </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap font-mono text-xs text-on-surface">
+                    <td className="py-2 px-4 whitespace-nowrap font-mono text-xs text-on-surface">
                       {item.code}
                     </td>
-                    <td className="py-3.5 px-4 min-w-[220px]">
+                    <td className="py-2 px-4 min-w-[220px]">
                       <div className="flex items-center gap-3">
                         <SafeImage
                           src={getActivityImage(item.code, item.category, item.image)}
                           alt={lang === 'en' && item.englishName ? item.englishName : item.name}
-                          className="w-10 h-10 rounded-xl object-cover shrink-0 border border-outline-variant/40 bg-surface-container-low"
+                          className="w-9 h-9 rounded-xl object-cover shrink-0 border border-outline-variant/40 bg-surface-container-low"
                           fallbackText={(lang === 'en' && item.englishName ? item.englishName : item.name).slice(0, 2).toUpperCase()}
                           fallbackClassName={`${item.iconBg} ${item.iconColor} text-xs font-bold`}
                         />
@@ -462,24 +461,24 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
                         </div>
                       </div>
                     </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap text-xs font-medium text-on-surface-variant">
+                    <td className="py-2 px-4 whitespace-nowrap text-xs font-medium text-on-surface-variant">
                       {translateDomainLabel(item.category, lang)}
                     </td>
-                    <td className="py-3.5 px-3 text-right font-semibold text-on-surface-variant tabular-nums">
+                    <td className="py-2 px-3 text-right font-semibold text-on-surface-variant tabular-nums">
                       {item.metLight.toFixed(1)}
                     </td>
-                    <td className="py-3.5 px-3 text-right tabular-nums">
+                    <td className="py-2 px-3 text-right tabular-nums">
                       <span className="inline-flex px-2 py-0.5 rounded-lg bg-primary-fixed text-primary dark:text-primary-fixed-dim font-extrabold">
                         {item.metModerate.toFixed(1)}
                       </span>
                     </td>
-                    <td className="py-3.5 px-3 text-right font-semibold text-tertiary tabular-nums">
+                    <td className="py-2 px-3 text-right font-semibold text-tertiary tabular-nums">
                       {item.metVigorous.toFixed(1)}
                     </td>
-                    <td className="py-3.5 px-3 text-center font-bold text-on-surface tabular-nums">
+                    <td className="py-2 px-3 text-center font-bold text-on-surface tabular-nums">
                       {item.displayOrder}
                     </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
+                    <td className="py-2 px-4 whitespace-nowrap">
                       <Switch
                         checked={item.active}
                         onChange={() => onToggleActive(item.id)}
@@ -488,7 +487,7 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
                         uncheckedLabel={t('common.inactive')}
                       />
                     </td>
-                    <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                    <td className="py-2 px-5 text-right whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => openEditModal(item)}
@@ -517,26 +516,24 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
       </div>
 
       {/* Bottom Formula Helper Card */}
-      <div className="rounded-2xl bg-gradient-to-r from-primary-fixed/60 via-secondary-fixed/50 to-surface-container-lowest border border-primary/20 p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5">
-          <span className="w-10 h-10 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
-            <Calculator className="w-[22px] h-[22px]" />
+      <div className="shrink-0 rounded-xl bg-gradient-to-r from-primary-fixed/60 via-secondary-fixed/50 to-surface-container-lowest border border-primary/20 px-4 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-7 h-7 rounded-lg bg-primary text-white flex items-center justify-center shrink-0">
+            <Calculator className="w-4 h-4" />
           </span>
-          <div>
-            <p className="text-sm font-extrabold text-on-surface">{t('activities.formulaTitle')}</p>
-            <p className="text-xs text-on-surface-variant mt-1">
-              {t('activities.formulaDescBefore')}{' '}
-              <strong className="text-primary dark:text-primary-fixed-dim">{t('activities.formulaDescMid')}</strong>{' '}
-              {t('activities.formulaDescAfter')}
-            </p>
-          </div>
+          <p className="text-xs text-on-surface-variant truncate">
+            <strong className="font-extrabold text-on-surface mr-1.5">{t('activities.formulaTitle')}:</strong>
+            {t('activities.formulaDescBefore')}{' '}
+            <strong className="text-primary dark:text-primary-fixed-dim">{t('activities.formulaDescMid')}</strong>{' '}
+            {t('activities.formulaDescAfter')}
+          </p>
         </div>
         <button
           type="button"
           onClick={() => setMetRefOpen(true)}
-          className="h-9.5 px-4 rounded-xl bg-surface-container-lowest border border-primary/30 hover:bg-primary-fixed/40 text-xs font-bold text-primary dark:text-primary-fixed-dim shrink-0 flex items-center gap-1.5"
+          className="h-8 px-3 rounded-lg bg-surface-container-lowest border border-primary/30 hover:bg-primary-fixed/40 text-xs font-bold text-primary dark:text-primary-fixed-dim shrink-0 flex items-center gap-1.5 self-start sm:self-auto"
         >
-          <BookOpen className="w-[17px] h-[17px]" />
+          <BookOpen className="w-4 h-4" />
           {t('activities.metRefBtn')}
         </button>
       </div>
