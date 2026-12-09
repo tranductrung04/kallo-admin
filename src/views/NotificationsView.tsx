@@ -670,7 +670,8 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
               <table className="w-full text-left border-collapse">
                 <thead className="sticky top-0 z-10 bg-surface-container-low">
                   <tr className="bg-surface-container-low border-b border-outline-variant/30 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
-                    <th className="py-2.5 px-5">{t('notif.colContent')}</th>
+                    <th className="py-2.5 px-4 w-14 text-center">{t('common.colIndex')}</th>
+                    <th className="py-2.5 px-4">{t('notif.colContent')}</th>
                     <th className="py-2.5 px-4">{t('notif.colAudience')}</th>
                     <th className="py-2.5 px-4">{t('notif.colSendTime')}</th>
                     <th className="py-2.5 px-4 text-right">{t('notif.colDelivery')}</th>
@@ -685,7 +686,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                 >
                   {loading && !hasLoadedOnce && campaigns.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="text-center text-on-surface-variant">
+                      <td colSpan={7} className="text-center text-on-surface-variant">
                         <div className="h-40 flex flex-col items-center justify-center gap-2">
                           <Loader2 className="w-6 h-6 animate-spin text-primary" />
                           <span>{t('notif.loading')}</span>
@@ -694,7 +695,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                     </tr>
                   ) : campaigns.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="text-center text-on-surface-variant">
+                      <td colSpan={7} className="text-center text-on-surface-variant">
                         <div className="h-40 flex flex-col items-center justify-center gap-2">
                           <BellOff className="w-9 h-9 text-outline" />
                           <span>{t('notif.empty')}</span>
@@ -702,7 +703,7 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                       </td>
                     </tr>
                   ) : (
-                    campaigns.map((item) => {
+                    campaigns.map((item, idx) => {
                       const isEditable = item.status === 'DRAFT' || item.status === 'SCHEDULED';
                       const linkedTemplate = item.templateId ? templateMap.get(item.templateId) : undefined;
                       const primaryTimestamp =
@@ -724,7 +725,10 @@ export const NotificationsView: React.FC<NotificationsViewProps> = ({
                           onClick={() => setDetailTarget(item)}
                           className="hover:bg-surface-container-low/50 transition-colors cursor-pointer"
                         >
-                          <td className="py-2.5 px-5 max-w-md">
+                          <td className="py-2.5 px-4 text-center font-bold text-xs text-outline tabular-nums whitespace-nowrap">
+                            {(page - 1) * pageSize + idx + 1}
+                          </td>
+                          <td className="py-2.5 px-4 max-w-md">
                             <div className="flex items-start gap-3">
                               <div className="w-9 h-9 rounded-xl bg-primary-fixed text-primary dark:text-primary-fixed-dim flex items-center justify-center shrink-0 mt-0.5">
                                 <Megaphone className="w-4 h-4" />

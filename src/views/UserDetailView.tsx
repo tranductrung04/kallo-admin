@@ -450,7 +450,8 @@ export const UserDetailView: React.FC<UserDetailViewProps> = ({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/30">
-                <th className="py-3 px-5">{t('userDetail.colTime')}</th>
+                <th className="py-3 px-4 w-14 text-center">{t('common.colIndex')}</th>
+                <th className="py-3 px-4">{t('userDetail.colTime')}</th>
                 <th className="py-3 px-4">{t('userDetail.colEvent')}</th>
                 <th className="py-3 px-4">{t('userDetail.colDetail')}</th>
                 <th className="py-3 px-4">{t('userDetail.colActor')}</th>
@@ -460,20 +461,23 @@ export const UserDetailView: React.FC<UserDetailViewProps> = ({
             <tbody className="divide-y divide-outline-variant/25 text-[13px]">
               {auditLoading ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-xs font-semibold text-on-surface-variant">
+                  <td colSpan={6} className="py-8 text-center text-xs font-semibold text-on-surface-variant">
                     Loading...
                   </td>
                 </tr>
               ) : auditLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-8 text-center text-xs text-on-surface-variant">
+                  <td colSpan={6} className="py-8 text-center text-xs text-on-surface-variant">
                     {t('userDetail.emptyAudit')}
                   </td>
                 </tr>
               ) : (
-                auditLogs.map((log) => (
+                auditLogs.map((log, idx) => (
                   <tr key={log.id || `${log.action}-${log.createdAt}`} className="hover:bg-surface-container-low/50">
-                    <td className="py-3.5 px-5 font-mono text-xs text-on-surface-variant whitespace-nowrap">
+                    <td className="py-3.5 px-4 text-center font-bold text-xs text-outline tabular-nums whitespace-nowrap">
+                      {(auditPage - 1) * auditPageSize + idx + 1}
+                    </td>
+                    <td className="py-3.5 px-4 font-mono text-xs text-on-surface-variant whitespace-nowrap">
                       {formatAuditTimestamp(log.createdAt, numberLocale)}
                     </td>
                     <td className="py-3.5 px-4">

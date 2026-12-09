@@ -157,7 +157,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
   const paged = isServerPaged ? users : filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const visibleColumnCount =
-    5 + Number(showVerifiedCol) + Number(showCreatedCol) + Number(showLastLoginCol);
+    6 + Number(showVerifiedCol) + Number(showCreatedCol) + Number(showLastLoginCol);
 
   const handleExportCsv = async () => {
     if (exporting) return;
@@ -426,7 +426,8 @@ export const UsersView: React.FC<UsersViewProps> = ({
           <table className="w-full text-left border-collapse">
             <thead className="sticky top-0 z-10 bg-surface-container-low">
               <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/30">
-                <th className="py-2.5 px-5">{t('users.colAccount')}</th>
+                <th className="py-2.5 px-4 w-14 text-center">{t('common.colIndex')}</th>
+                <th className="py-2.5 px-4">{t('users.colAccount')}</th>
                 <th className="py-2.5 px-4">{t('dash.colProvider')}</th>
                 {showVerifiedCol && <th className="py-2.5 px-4">{t('dash.colVerified')}</th>}
                 <th className="py-2.5 px-4">{t('users.colRole')}</th>
@@ -437,9 +438,12 @@ export const UsersView: React.FC<UsersViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/25 text-[13px]">
-              {paged.map((u) => (
+              {paged.map((u, idx) => (
                 <tr key={u.id} className="hover:bg-surface-container-low/60 transition-colors">
-                  <td className="py-2 px-5">
+                  <td className="py-2 px-4 text-center font-bold text-xs text-outline tabular-nums whitespace-nowrap">
+                    {(safePage - 1) * pageSize + idx + 1}
+                  </td>
+                  <td className="py-2 px-4">
                     <div className="flex items-center gap-3">
                       <SafeImage
                         src={u.avatar}

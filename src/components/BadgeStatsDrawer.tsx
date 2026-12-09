@@ -350,6 +350,7 @@ export const BadgeStatsDrawer: React.FC<BadgeStatsDrawerProps> = ({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/30">
+                    <th className="py-2.5 px-4 w-14 text-center">{t('common.colIndex')}</th>
                     <th className="py-2.5 px-4">{t('badgeStats.colRecipient')}</th>
                     <th className="py-2.5 px-4 text-right">{t('badgeStats.colEarnedAt')}</th>
                   </tr>
@@ -357,18 +358,18 @@ export const BadgeStatsDrawer: React.FC<BadgeStatsDrawerProps> = ({
                 <tbody className="divide-y divide-outline-variant/25 text-xs">
                   {recipientsLoading ? (
                     <tr>
-                      <td colSpan={2} className="py-6 text-center text-on-surface-variant font-semibold">
+                      <td colSpan={3} className="py-6 text-center text-on-surface-variant font-semibold">
                         Loading...
                       </td>
                     </tr>
                   ) : recipients.length === 0 ? (
                     <tr>
-                      <td colSpan={2} className="py-6 text-center text-on-surface-variant">
+                      <td colSpan={3} className="py-6 text-center text-on-surface-variant">
                         {t('badgeStats.recipientsEmpty')}
                       </td>
                     </tr>
                   ) : (
-                    recipients.map((r) => (
+                    recipients.map((r, idx) => (
                       <tr
                         key={`${r.userId}-${r.earnedAt}`}
                         onClick={
@@ -381,6 +382,9 @@ export const BadgeStatsDrawer: React.FC<BadgeStatsDrawerProps> = ({
                         }
                         className={onOpenUserDetail ? 'hover:bg-surface-container-low/70 cursor-pointer' : ''}
                       >
+                        <td className="py-2.5 px-4 text-center font-bold text-xs text-outline tabular-nums whitespace-nowrap">
+                          {(page - 1) * pageSize + idx + 1}
+                        </td>
                         <td className="py-2.5 px-4">
                           <p className="font-bold text-on-surface">{r.displayName || '—'}</p>
                           <p className="text-[11px] text-on-surface-variant">{r.email}</p>

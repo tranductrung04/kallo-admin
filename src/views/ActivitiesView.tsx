@@ -414,7 +414,7 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
           <table className="w-full text-left border-collapse">
             <thead className="sticky top-0 z-10 bg-surface-container-low">
               <tr className="bg-surface-container-low border-b border-outline-variant/30 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
-                <th className="py-2.5 px-4 w-12 text-center">#</th>
+                <th className="py-2.5 px-4 w-14 text-center">{t('common.colIndex')}</th>
                 <th className="py-2.5 px-4">{t('activities.colCode')}</th>
                 <th className="py-2.5 px-4">{t('activities.colName')}</th>
                 <th className="py-2.5 px-4">{t('activities.colGroup')}</th>
@@ -436,7 +436,7 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
               ) : (
                 pagedActivities.map((item, idx) => (
                   <tr key={item.id} className="hover:bg-surface-container-low/50 transition-colors">
-                    <td className="py-2 px-4 text-center font-bold text-outline tabular-nums">
+                    <td className="py-2 px-4 text-center font-bold text-outline tabular-nums whitespace-nowrap">
                       {(safePage - 1) * pageSize + idx + 1}
                     </td>
                     <td className="py-2 px-4 whitespace-nowrap font-mono text-xs text-on-surface">

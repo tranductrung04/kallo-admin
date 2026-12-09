@@ -537,6 +537,7 @@ export const UserGamePanel: React.FC<UserGamePanelProps> = ({
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/30">
+                        <th className="py-2.5 px-4 w-14 text-center">{t('common.colIndex')}</th>
                         <th className="py-2.5 px-4">{t('userGame.colTime')}</th>
                         <th className="py-2.5 px-4">{t('userGame.colSource')}</th>
                         <th className="py-2.5 px-4">{t('userGame.colPoints')}</th>
@@ -546,19 +547,22 @@ export const UserGamePanel: React.FC<UserGamePanelProps> = ({
                     <tbody className="divide-y divide-outline-variant/25 text-xs">
                       {txLoading ? (
                         <tr>
-                          <td colSpan={4} className="py-6 text-center text-on-surface-variant font-semibold">
+                          <td colSpan={5} className="py-6 text-center text-on-surface-variant font-semibold">
                             Loading...
                           </td>
                         </tr>
                       ) : txItems.length === 0 ? (
                         <tr>
-                          <td colSpan={4} className="py-6 text-center text-on-surface-variant">
+                          <td colSpan={5} className="py-6 text-center text-on-surface-variant">
                             {t('userGame.emptyTransactions')}
                           </td>
                         </tr>
                       ) : (
-                        txItems.map((tx) => (
+                        txItems.map((tx, idx) => (
                           <tr key={tx.id} className="hover:bg-surface-container-low/50">
+                            <td className="py-3 px-4 text-center font-bold text-xs text-outline tabular-nums whitespace-nowrap">
+                              {(txPage - 1) * txPageSize + idx + 1}
+                            </td>
                             <td className="py-3 px-4 font-mono text-on-surface-variant whitespace-nowrap">
                               {formatIsoDateTime(tx.occurredAt, numberLocale)}
                             </td>
@@ -612,6 +616,7 @@ export const UserGamePanel: React.FC<UserGamePanelProps> = ({
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/30">
+                        <th className="py-2.5 px-4 w-14 text-center">{t('common.colIndex')}</th>
                         <th className="py-2.5 px-4">{t('userGame.colTime')}</th>
                         <th className="py-2.5 px-4">{t('userGame.colKind')}</th>
                         <th className="py-2.5 px-4">{t('userGame.colChange')}</th>
@@ -622,21 +627,24 @@ export const UserGamePanel: React.FC<UserGamePanelProps> = ({
                     <tbody className="divide-y divide-outline-variant/25 text-xs">
                       {adjLoading ? (
                         <tr>
-                          <td colSpan={5} className="py-6 text-center text-on-surface-variant font-semibold">
+                          <td colSpan={6} className="py-6 text-center text-on-surface-variant font-semibold">
                             Loading...
                           </td>
                         </tr>
                       ) : adjItems.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="py-6 text-center text-on-surface-variant">
+                          <td colSpan={6} className="py-6 text-center text-on-surface-variant">
                             {t('userGame.emptyAdjustments')}
                           </td>
                         </tr>
                       ) : (
-                        adjItems.map((adj) => {
+                        adjItems.map((adj, idx) => {
                           const badge = kindLabel(adj.kind);
                           return (
                             <tr key={adj.id} className="hover:bg-surface-container-low/50">
+                              <td className="py-3 px-4 text-center font-bold text-xs text-outline tabular-nums whitespace-nowrap">
+                                {(adjPage - 1) * adjPageSize + idx + 1}
+                              </td>
                               <td className="py-3 px-4 font-mono text-on-surface-variant whitespace-nowrap">
                                 {formatIsoDateTime(adj.createdAt, numberLocale)}
                               </td>

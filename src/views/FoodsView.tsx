@@ -102,10 +102,10 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
     [isServerPaged, foods, filtered, safePage, pageSize]
   );
 
-  const sourceBadge = (source: FoodSource) => {
-    if (source === 'system') return { label: t('foods.sourceSystem'), cls: 'bg-primary-fixed text-primary dark:text-primary-fixed-dim' };
-    if (source === 'user') return { label: t('foods.sourceUser'), cls: 'bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-300' };
-    return { label: t('foods.sourceBarcode'), cls: 'bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300' };
+  const sourceMeta = (source: FoodSource) => {
+    if (source === 'system') return { label: t('foods.sourceSystem'), cls: 'text-primary dark:text-primary-fixed-dim' };
+    if (source === 'user') return { label: t('foods.sourceUser'), cls: 'text-sky-700 dark:text-sky-300' };
+    return { label: t('foods.sourceBarcode'), cls: 'text-amber-700 dark:text-amber-300' };
   };
 
   return (
@@ -147,26 +147,13 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
         </div>
       </div>
 
-      {/* 4 KPI Tiles */}
-      <div className="shrink-0 grid grid-cols-2 xl:grid-cols-4 gap-3">
+      {/* 2 KPI Tiles */}
+      <div className="shrink-0 grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5">
           <p className="text-xs font-bold text-on-surface-variant">{t('foods.kpiTotal')}</p>
-          <p className="text-xl font-extrabold text-on-surface mt-1 tabular-nums">{totalItems.toLocaleString(numberLocale)}</p>
-          <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold mt-0.5">{t('foods.kpiTotalSub')}</p>
-        </div>
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5">
-          <p className="text-xs font-bold text-on-surface-variant">{t('foods.kpiSystem')}</p>
-          <p className="text-xl font-extrabold text-primary dark:text-primary-fixed-dim mt-1 tabular-nums">
-            {foods.filter((f) => f.source === 'system').length.toLocaleString(numberLocale)}
+          <p className="text-xl font-extrabold text-on-surface mt-1 tabular-nums">
+            {totalItems.toLocaleString(numberLocale)}
           </p>
-          <p className="text-[11px] text-on-surface-variant mt-0.5">{t('foods.kpiSystemSub')}</p>
-        </div>
-        <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 px-4 py-2.5">
-          <p className="text-xs font-bold text-on-surface-variant">{t('foods.kpiCommunity')}</p>
-          <p className="text-xl font-extrabold text-sky-700 dark:text-sky-400 mt-1 tabular-nums">
-            {foods.filter((f) => f.source === 'user').length.toLocaleString(numberLocale)}
-          </p>
-          <p className="text-[11px] text-on-surface-variant mt-0.5">{t('foods.kpiCommunitySub')}</p>
         </div>
         <button
           type="button"
@@ -244,8 +231,10 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
           <table className="w-full text-left border-collapse">
             <thead className="sticky top-0 z-10 bg-surface-container-low">
               <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/30">
-                <th className="py-2.5 px-5">{t('foods.colFood')}</th>
-                <th className="py-2.5 px-4">{t('foods.colCategorySource')}</th>
+                <th className="py-2.5 px-4 w-14 text-center">{t('common.colIndex')}</th>
+                <th className="py-2.5 px-4">{t('foods.colFood')}</th>
+                <th className="py-2.5 px-4">{t('foods.colCategory')}</th>
+                <th className="py-2.5 px-4">{t('foods.colSource')}</th>
                 <th className="py-2.5 px-4">{t('foods.colPortion')}</th>
                 <th className="py-2.5 px-4">{t('foods.colEnergy')}</th>
                 <th className="py-2.5 px-4 min-w-[220px]">{t('foods.colMacro')}</th>
@@ -253,8 +242,8 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/25 text-[13px]">
-              {pagedFoods.map((f) => {
-                const badge = sourceBadge(f.source);
+              {pagedFoods.map((f, idx) => {
+                const sourceInfo = sourceMeta(f.source);
                 const macroTotal = Math.max(0.1, f.proteinPer100g + f.carbPer100g + f.fatPer100g);
                 const pPct = Math.round((f.proteinPer100g / macroTotal) * 100);
                 const cPct = Math.round((f.carbPer100g / macroTotal) * 100);
@@ -266,7 +255,10 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
                     key={f.id}
                     className={`hover:bg-surface-container-low/60 transition-colors ${f.hidden ? 'opacity-60' : ''}`}
                   >
-                    <td className="py-2 px-5">
+                    <td className="py-2 px-4 text-center font-bold text-xs text-outline tabular-nums whitespace-nowrap">
+                      {(safePage - 1) * pageSize + idx + 1}
+                    </td>
+                    <td className="py-2 px-4">
                       <div className="flex items-center gap-3">
                         <SafeImage
                           src={f.image}
@@ -301,10 +293,13 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
                       </div>
                     </td>
 
-                    <td className="py-2 px-4">
-                      <p className="font-semibold text-on-surface">{translateDomainLabel(f.category, lang)}</p>
-                      <span className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[11px] font-bold ${badge.cls}`}>
-                        {badge.label}
+                    <td className="py-2 px-4 whitespace-nowrap font-semibold text-on-surface">
+                      {translateDomainLabel(f.category, lang)}
+                    </td>
+
+                    <td className="py-2 px-4 whitespace-nowrap">
+                      <span className={`text-xs font-semibold ${sourceInfo.cls}`}>
+                        {sourceInfo.label}
                       </span>
                     </td>
 
@@ -365,7 +360,7 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
 
               {pagedFoods.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-sm text-on-surface-variant">
+                  <td colSpan={8} className="py-10 text-center text-sm text-on-surface-variant">
                     {t('foods.empty')}
                   </td>
                 </tr>

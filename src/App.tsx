@@ -668,6 +668,7 @@ export default function App() {
     setUsersTotal(0);
     setUsersStats(undefined);
     setFoods([]);
+    setFoodsTotal(0);
     setDashboardData(null);
     setNotifications([]);
     setUnreadNotificationCount(0);

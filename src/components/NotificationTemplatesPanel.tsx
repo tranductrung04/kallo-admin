@@ -390,7 +390,8 @@ export const NotificationTemplatesPanel: React.FC<NotificationTemplatesPanelProp
           <table className="w-full text-left border-collapse">
             <thead className="sticky top-0 z-10 bg-surface-container-low">
               <tr className="bg-surface-container-low border-b border-outline-variant/30 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
-                <th className="py-2.5 px-5">{t('notifTpl.colCode')}</th>
+                <th className="py-2.5 px-4 w-14 text-center">{t('common.colIndex')}</th>
+                <th className="py-2.5 px-4">{t('notifTpl.colCode')}</th>
                 <th className="py-2.5 px-4">{t('notifTpl.colContent')}</th>
                 <th className="py-2.5 px-4">Deep Link</th>
                 <th className="py-2.5 px-4">{t('notifTpl.colUpdated')}</th>
@@ -405,7 +406,7 @@ export const NotificationTemplatesPanel: React.FC<NotificationTemplatesPanelProp
             >
               {loading && !hasLoadedOnce && templates.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center text-on-surface-variant">
+                  <td colSpan={7} className="text-center text-on-surface-variant">
                     <div className="h-40 flex flex-col items-center justify-center gap-2">
                       <Loader2 className="w-6 h-6 animate-spin text-primary" />
                       <span>{t('notifTpl.loading')}</span>
@@ -414,7 +415,7 @@ export const NotificationTemplatesPanel: React.FC<NotificationTemplatesPanelProp
                 </tr>
               ) : templates.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center text-on-surface-variant">
+                  <td colSpan={7} className="text-center text-on-surface-variant">
                     <div className="h-40 flex flex-col items-center justify-center gap-2">
                       <FileText className="w-9 h-9 text-outline" />
                       <span>{t('notifTpl.empty')}</span>
@@ -422,9 +423,12 @@ export const NotificationTemplatesPanel: React.FC<NotificationTemplatesPanelProp
                   </td>
                 </tr>
               ) : (
-                templates.map((tpl) => (
+                templates.map((tpl, idx) => (
                   <tr key={tpl.id} className="hover:bg-surface-container-low/50 transition-colors">
-                    <td className="py-2.5 px-5 align-top">
+                    <td className="py-2.5 px-4 text-center font-bold text-xs text-outline tabular-nums align-top whitespace-nowrap">
+                      {(page - 1) * pageSize + idx + 1}
+                    </td>
+                    <td className="py-2.5 px-4 align-top">
                       <span className="inline-flex px-2 py-0.5 rounded-md bg-primary-fixed text-primary dark:text-primary-fixed-dim text-[11px] font-mono font-bold">
                         {tpl.code}
                       </span>

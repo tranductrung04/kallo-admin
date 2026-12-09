@@ -904,7 +904,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/30">
-                <th className="py-3 px-5">{t('dash.colUser')}</th>
+                <th className="py-3 px-4 w-14 text-center">{t('common.colIndex')}</th>
+                <th className="py-3 px-4">{t('dash.colUser')}</th>
                 <th className="py-3 px-4">{t('dash.colProvider')}</th>
                 <th className="py-3 px-4">{t('dash.colVerified')}</th>
                 <th className="py-3 px-4">{t('dash.colStatus')}</th>
@@ -913,9 +914,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/25 text-[13px]">
-              {pagedUsers.map((u) => (
+              {pagedUsers.map((u, idx) => (
                 <tr key={u.id} className="hover:bg-surface-container-low/60 transition-colors">
-                  <td className="py-3.5 px-5">
+                  <td className="py-3.5 px-4 text-center font-bold text-xs text-outline tabular-nums whitespace-nowrap">
+                    {(safePage - 1) * pageSize + idx + 1}
+                  </td>
+                  <td className="py-3.5 px-4">
                     <div className="flex items-center gap-3">
                       <SafeImage
                         src={u.avatar}
@@ -1019,7 +1023,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               ))}
               {pagedUsers.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-sm text-on-surface-variant">
+                  <td colSpan={7} className="py-8 text-center text-sm text-on-surface-variant">
                     {t('dash.emptyUsers')}
                   </td>
                 </tr>

@@ -246,7 +246,8 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
           <table className="w-full text-left border-collapse">
             <thead className="sticky top-0 z-10 bg-surface-container-low">
               <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/30">
-                <th className="py-2.5 px-5">{t('ingredients.colIngredient')}</th>
+                <th className="py-2.5 px-4 w-14 text-center">{t('common.colIndex')}</th>
+                <th className="py-2.5 px-4">{t('ingredients.colIngredient')}</th>
                 <th className="py-2.5 px-4">{t('ingredients.colGroup')}</th>
                 <th className="py-2.5 px-4">{t('ingredients.colEnergy100')}</th>
                 <th className="py-2.5 px-4 min-w-[220px]">{t('foods.colMacro')}</th>
@@ -256,7 +257,7 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/25 text-[13px]">
-              {pagedIngredients.map((ing) => {
+              {pagedIngredients.map((ing, idx) => {
                 const rawMacroTotal = ing.protein + ing.carb + ing.fat;
                 const pPct = rawMacroTotal > 0 ? Math.round((ing.protein / rawMacroTotal) * 100) : 0;
                 const cPct = rawMacroTotal > 0 ? Math.round((ing.carb / rawMacroTotal) * 100) : 0;
@@ -264,7 +265,10 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
 
                 return (
                 <tr key={ing.id} className="hover:bg-surface-container-low/50">
-                  <td className="py-2.5 px-5">
+                  <td className="py-2.5 px-4 text-center font-bold text-xs text-outline tabular-nums whitespace-nowrap">
+                    {(safePage - 1) * pageSize + idx + 1}
+                  </td>
+                  <td className="py-2.5 px-4">
                     <p className="font-bold text-on-surface">{ing.name}</p>
                     <p className="text-xs font-mono text-primary dark:text-primary-fixed-dim font-semibold" title={ing.id}>#{formatShortId(ing.id)}</p>
                   </td>

@@ -468,16 +468,20 @@ export const FoodImportView: React.FC<FoodImportViewProps> = ({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/30">
-                    <th className="py-2.5 px-5">{t('foodImport.specColHeader')}</th>
+                    <th className="py-2.5 px-4 w-14 text-center">{t('common.colIndex')}</th>
+                    <th className="py-2.5 px-4">{t('foodImport.specColHeader')}</th>
                     <th className="py-2.5 px-4">{t('foodImport.specColReq')}</th>
                     <th className="py-2.5 px-4">{t('foodImport.specColFormat')}</th>
                     <th className="py-2.5 px-5">{t('foodImport.specColExample')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-outline-variant/25 text-xs">
-                  {columnSpecs.map((spec) => (
+                  {columnSpecs.map((spec, idx) => (
                     <tr key={spec.col} className="hover:bg-surface-container-low/40">
-                      <td className="py-2.5 px-5 font-bold text-on-surface">
+                      <td className="py-2.5 px-4 text-center font-bold text-xs text-outline tabular-nums whitespace-nowrap">
+                        {idx + 1}
+                      </td>
+                      <td className="py-2.5 px-4 font-bold text-on-surface">
                         {spec.col}
                         {spec.required && (
                           <>
@@ -602,6 +606,7 @@ export const FoodImportView: React.FC<FoodImportViewProps> = ({
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/30">
+                    <th className="py-3 px-4 w-14 text-center">{t('common.colIndex')}</th>
                     <th className="py-3 px-4">{t('foodImport.colRow')}</th>
                     <th className="py-3 px-4">{t('foodImport.colFoodName')}</th>
                     <th className="py-3 px-4">{t('foodImport.colBarcode')}</th>
@@ -612,7 +617,7 @@ export const FoodImportView: React.FC<FoodImportViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-outline-variant/25 text-[13px]">
-                  {pagedRows.map((row) => (
+                  {pagedRows.map((row, idx) => (
                     <tr
                       key={row.rowNum}
                       className={
@@ -623,6 +628,9 @@ export const FoodImportView: React.FC<FoodImportViewProps> = ({
                             : 'hover:bg-surface-container-low/50'
                       }
                     >
+                      <td className="py-3.5 px-4 text-center font-bold text-xs text-outline tabular-nums whitespace-nowrap">
+                        {(safePage - 1) * pageSize + idx + 1}
+                      </td>
                       <td className="py-3.5 px-4 font-mono text-xs font-bold text-on-surface-variant tabular-nums">
                         #{String(row.rowNum).padStart(2, '0')}
                       </td>
@@ -708,7 +716,7 @@ export const FoodImportView: React.FC<FoodImportViewProps> = ({
 
                   {pagedRows.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="py-10 text-center text-sm text-on-surface-variant">
+                      <td colSpan={8} className="py-10 text-center text-sm text-on-surface-variant">
                         {t('foodImport.emptyRows')}
                       </td>
                     </tr>

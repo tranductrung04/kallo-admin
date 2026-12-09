@@ -239,7 +239,7 @@ export const BadgesView: React.FC<BadgesViewProps> = ({
           <table className="w-full text-left border-collapse">
             <thead className="sticky top-0 z-10 bg-surface-container-low">
               <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/30">
-                <th className="py-2.5 px-5">{t('badges.colOrder')}</th>
+                <th className="py-2.5 px-4 w-14 text-center">{t('common.colIndex')}</th>
                 <th className="py-2.5 px-4">{t('badges.colBadge')}</th>
                 <th className="py-2.5 px-4">{t('badges.colRule')}</th>
                 <th className="py-2.5 px-4">{t('badges.colReward')}</th>
@@ -249,11 +249,13 @@ export const BadgesView: React.FC<BadgesViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/25 text-[13px]">
-              {pagedBadges.map((b) => {
+              {pagedBadges.map((b, idx) => {
                 const preset = getBadgeIconPresetByRuleType(b.ruleType);
                 return (
                 <tr key={b.id} className="hover:bg-surface-container-low/50">
-                  <td className="py-2 px-5 font-mono text-xs font-bold text-outline">#{b.displayOrder}</td>
+                  <td className="py-2 px-4 text-center font-bold text-xs text-outline tabular-nums whitespace-nowrap">
+                    {(safePage - 1) * pageSize + idx + 1}
+                  </td>
                   <td className="py-2 px-4">
                     <div className="flex items-center gap-3">
                       <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${preset.bg} ${preset.color}`}>
