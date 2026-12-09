@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, RotateCw } from 'lucide-react';
+import { AlertTriangle, Home, RotateCw } from 'lucide-react';
 import { LANG_STORAGE_KEY, resolveInitialLocale, translate } from '../utils/i18n';
 
 interface ErrorBoundaryProps {
@@ -19,6 +19,10 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
   private handleReload = () => {
     window.location.reload();
+  };
+
+  private handleGoHome = () => {
+    window.location.assign('/dashboard');
   };
 
   render() {
@@ -45,14 +49,24 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
           <p className="mt-2 text-xs sm:text-sm text-on-surface-variant leading-relaxed">
             {translate(lang, 'err.renderBoundaryDesc')}
           </p>
-          <button
-            type="button"
-            onClick={this.handleReload}
-            className="mt-6 inline-flex items-center justify-center gap-2 px-5 h-10 rounded-xl bg-primary text-white text-xs font-bold hover:opacity-95 transition-opacity cursor-pointer"
-          >
-            <RotateCw className="w-4 h-4" />
-            {translate(lang, 'err.reloadPage')}
-          </button>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={this.handleGoHome}
+              className="inline-flex items-center justify-center gap-2 px-4 h-10 rounded-xl border border-outline-variant/60 bg-surface text-on-surface text-xs font-bold hover:bg-surface-container transition-colors cursor-pointer"
+            >
+              <Home className="w-4 h-4" />
+              {translate(lang, 'notFound.goHome')}
+            </button>
+            <button
+              type="button"
+              onClick={this.handleReload}
+              className="inline-flex items-center justify-center gap-2 px-5 h-10 rounded-xl bg-primary text-white text-xs font-bold hover:opacity-95 transition-opacity cursor-pointer"
+            >
+              <RotateCw className="w-4 h-4" />
+              {translate(lang, 'err.reloadPage')}
+            </button>
+          </div>
         </div>
       </div>
     );

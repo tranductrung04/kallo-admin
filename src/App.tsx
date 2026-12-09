@@ -65,6 +65,7 @@ import { FoodsView } from './views/FoodsView';
 import { IngredientsView } from './views/IngredientsView';
 import { NotificationCreateView } from './views/NotificationCreateView';
 import { NotificationsView } from './views/NotificationsView';
+import { NotFoundView } from './views/NotFoundView';
 import { UserDetailView } from './views/UserDetailView';
 import { CreateUserInput, UsersView } from './views/UsersView';
 
@@ -1509,9 +1510,9 @@ export default function App() {
               />
             }
           />
-
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
+
+        <Route path="*" element={<NotFoundView />} />
       </Routes>
 
       <ToastStack toasts={toasts} onDismiss={dismissToast} />
