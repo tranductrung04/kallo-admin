@@ -57,6 +57,7 @@ import {
   normalizeIngredientItem,
   normalizeKalloUser,
   normalizeListResult,
+  normalizeUserSession,
   normalizeNotificationAudienceEstimate,
   normalizeNotificationAudienceOptions,
   normalizeNotificationPage,
@@ -476,12 +477,50 @@ export const kalloApi = {
       stats: paged.raw.stats as UsersListResponse['stats'] | undefined,
     };
   },
+  getUsersStats: async (): Promise<NonNullable<UsersListResponse['stats']>> => {
+    const [allRaw, activeRaw, lockedRaw, adminRaw] = await Promise.all([
+      requestRaw<unknown>('/admin/users?page=0&size=1'),
+      requestRaw<unknown>('/admin/users?status=ACTIVE&page=0&size=1'),
+      requestRaw<unknown>('/admin/users?status=DISABLED&page=0&size=1'),
+      requestRaw<unknown>('/admin/users?role=ADMIN&page=0&size=1'),
+    ]);
+    return {
+      totalUsers: normalizePagedResult<unknown>(allRaw, 1, 1).total,
+      activeUsers: normalizePagedResult<unknown>(activeRaw, 1, 1).total,
+      lockedCount: normalizePagedResult<unknown>(lockedRaw, 1, 1).total,
+      adminCount: normalizePagedResult<unknown>(adminRaw, 1, 1).total,
+    };
+  },
   getUser: async (id: string) => {
-    const raw = await requestRaw<unknown>(`/admin/users/${normalizeIdForPath(id)}`);
-    return { user: normalizeKalloUser(normalizeEntityResult<unknown>(raw, ['user', 'item'])) };
+    const encodedId = normalizeIdForPath(id);
+    const raw = await requestRaw<unknown>(`/admin/users/${encodedId}`);
+    const entity = normalizeEntityResult<Record<string, unknown>>(raw, ['user', 'item']);
+    const user = normalizeKalloUser(entity);
+    const hasEmbeddedSessions =
+      Array.isArray(entity?.sessions) || Array.isArray(entity?.activeSessions);
+    if (!hasEmbeddedSessions) {
+      try {
+        const sessionsRaw = await requestRaw<unknown>(`/admin/users/${encodedId}/sessions`);
+        user.sessions = normalizeListResult<unknown>(sessionsRaw).map(normalizeUserSession);
+      } catch (err) {
+        if (!(err instanceof ApiError && (err.status === 404 || err.status === 405))) {
+          throw err;
+        }
+      }
+    }
+    return { user };
   },
   createUser: async (body: { name: string; email: string; password: string; role: UserRole; goal?: string }) => {
-    const raw = await requestRaw<unknown>('/admin/users', { method: 'POST', body: JSON.stringify(body) });
+    const payload: Record<string, unknown> = {
+      name: body.name,
+      email: body.email,
+      password: body.password,
+      role: body.role,
+    };
+    if (body.goal && body.goal.trim()) {
+      payload.goal = body.goal.trim();
+    }
+    const raw = await requestRaw<unknown>('/admin/users', { method: 'POST', body: JSON.stringify(payload) });
     return { user: normalizeKalloUser(normalizeEntityResult<unknown>(raw, ['user', 'item'])) };
   },
   toggleUserLock: async (id: string, status?: UserStatus) => {
@@ -508,15 +547,10 @@ export const kalloApi = {
     });
     return { user: normalizeKalloUser(normalizeEntityResult<unknown>(raw, ['user', 'item'])) };
   },
-  toggleTwoFactor: async (id: string) => {
-    const raw = await requestRaw<unknown>(`/admin/users/${normalizeIdForPath(id)}/two-factor`, { method: 'PATCH' });
-    return { user: normalizeKalloUser(normalizeEntityResult<unknown>(raw, ['user', 'item'])) };
-  },
   revokeAllSessions: async (id: string) => {
     const encodedId = normalizeIdForPath(id);
     await requestRaw<unknown>(`/admin/users/${encodedId}/sessions/revoke-all`, { method: 'POST' });
-    const raw = await requestRaw<unknown>(`/admin/users/${encodedId}`);
-    return { user: normalizeKalloUser(normalizeEntityResult<unknown>(raw, ['user', 'item'])) };
+    return kalloApi.getUser(id);
   },
   revokeSingleSession: async (id: string, sessionId: string) => {
     const encodedId = normalizeIdForPath(id);
@@ -524,8 +558,44 @@ export const kalloApi = {
       `/admin/users/${encodedId}/sessions/${encodeURIComponent(sessionId)}`,
       { method: 'DELETE' }
     );
-    const raw = await requestRaw<unknown>(`/admin/users/${encodedId}`);
-    return { user: normalizeKalloUser(normalizeEntityResult<unknown>(raw, ['user', 'item'])) };
+    return kalloApi.getUser(id);
+  },
+  listUserAuditLogs: async (userId: string, page = 1, size = 10) => {
+    const cleanId = userId.trim().replace(/^#/, '');
+    const qs = new URLSearchParams({
+      targetType: 'USER',
+      targetId: cleanId,
+      page: String(toZeroBasedPage(page)),
+      size: String(size),
+    });
+    const raw = await requestRaw<unknown>(`/admin/audit-logs?${qs.toString()}`);
+    const paged = normalizePagedResult<unknown>(raw, page, size);
+    const normalized = paged.items.map(normalizeAdminAuditLogItem);
+    const targetLower = cleanId.toLowerCase();
+    const matchesTarget = (item: AdminAuditLogItem) =>
+      item.targetType === 'USER' &&
+      (item.targetId ?? '').trim().replace(/^#/, '').toLowerCase() === targetLower;
+    const allMatch = normalized.every(matchesTarget);
+
+    if (allMatch) {
+      return {
+        items: normalized,
+        total: paged.total,
+        page: extractZeroBasedPage(paged.raw, page),
+        pageSize: paged.pageSize,
+        totalPages: paged.totalPages,
+      };
+    }
+
+    const filtered = normalized.filter(matchesTarget);
+    const total = filtered.length;
+    return {
+      items: filtered,
+      total,
+      page: 1,
+      pageSize: Math.max(1, size),
+      totalPages: Math.max(1, Math.ceil(total / Math.max(1, size))),
+    };
   },
 
   // Foods

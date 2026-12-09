@@ -21,46 +21,32 @@ export type AuthProvider = 'google' | 'email';
 export interface UserSession {
   id: string;
   device: string;
-  os: string;
+  os?: string;
   icon: string;
-  location: string;
-  ip: string;
-  lastActive: string;
+  location?: string;
+  ip?: string;
+  createdAt?: string;
+  lastActive?: string;
+  expiresAt?: string;
   current?: boolean;
-}
-
-export interface AuditLogEntry {
-  id: string;
-  timestamp: string;
-  action: string;
-  actionType: 'info' | 'warning' | 'danger' | 'success';
-  detail: string;
-  actor: string;
-  ip: string;
 }
 
 export interface KalloUser {
   id: string;
   name: string;
   email: string;
-  phone: string;
   avatar?: string;
   initials: string;
-  avatarBg: string;
-  avatarText: string;
   provider: AuthProvider;
   verified: boolean;
   role: UserRole;
   status: UserStatus;
-  goal: string;
-  tdee: number;
-  kPoints: number;
+  goal?: string;
+  tdee?: number;
+  kPoints?: number;
   createdAt: string;
-  lastLogin: string;
-  securityLevel: string;
-  twoFactorEnabled: boolean;
+  lastLogin?: string;
   sessions: UserSession[];
-  auditLogs: AuditLogEntry[];
 }
 
 export type FoodSource = 'system' | 'user' | 'barcode';

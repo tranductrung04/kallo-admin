@@ -17,6 +17,7 @@ import {
   normalizeChronicConditionItem,
   normalizeEntityResult,
   normalizeGamificationOverview,
+  normalizeKalloUser,
   normalizeListResult,
   normalizeNotificationAudienceEstimate,
   normalizeNotificationAudienceOptions,
@@ -24,6 +25,7 @@ import {
   normalizeNotificationPage,
   normalizePagedResult,
   normalizePushCampaignItem,
+  normalizeUserSession,
   unwrapSpringPayload,
 } from './springAdapter';
 import {
@@ -558,4 +560,102 @@ test('normalizeNotificationItem and normalizeNotificationPage map NotificationPa
   const fallback = normalizeNotificationItem({ id: 'n2', type: 'UNKNOWN', title: 'Hi', body: 'Test' });
   assert.equal(fallback.type, 'SYSTEM');
   assert.equal(fallback.category, 'system');
+});
+
+test('normalizeKalloUser maps backend fields without fabricating mock defaults', () => {
+  const fullUser = normalizeKalloUser({
+    id: 'usr-100',
+    displayName: 'Nguyễn Minh An',
+    email: 'minhan@example.com',
+    emailVerified: true,
+    googleLinked: true,
+    role: 'ADMIN',
+    status: 'DISABLED',
+    createdAt: '2026-12-01T08:30:00Z',
+    lastLoginAt: '2026-12-08T14:15:00Z',
+    profile: {
+      goalType: 'LOSE_WEIGHT',
+      tdee: 1850,
+    },
+    allTimePoints: 420,
+    sessions: [
+      {
+        sessionId: 'ses-1',
+        deviceName: 'iPhone 16 Pro',
+        platform: 'iOS 19',
+        ipAddress: '203.0.113.10',
+        lastUsedAt: '2026-12-08T14:15:00Z',
+        isCurrent: true,
+      },
+    ],
+  });
+
+  assert.equal(fullUser.id, 'usr-100');
+  assert.equal(fullUser.name, 'Nguyễn Minh An');
+  assert.equal(fullUser.provider, 'google');
+  assert.equal(fullUser.verified, true);
+  assert.equal(fullUser.role, 'ADMIN');
+  assert.equal(fullUser.status, 'locked');
+  assert.equal(fullUser.goal, 'LOSE_WEIGHT');
+  assert.equal(fullUser.tdee, 1850);
+  assert.equal(fullUser.kPoints, 420);
+  assert.equal(fullUser.createdAt, '2026-12-01');
+  assert.equal(fullUser.lastLogin, '2026-12-08');
+  assert.equal(fullUser.sessions.length, 1);
+  assert.equal(fullUser.sessions[0].device, 'iPhone 16 Pro');
+  assert.equal(fullUser.sessions[0].icon, 'smartphone');
+  assert.equal(fullUser.sessions[0].current, true);
+
+  // Verify no fabricated defaults when optional fields are absent
+  const minimalUser = normalizeKalloUser({
+    id: 'usr-101',
+    email: 'bare@example.com',
+    status: 'ACTIVE',
+    role: 'USER',
+    createdAt: '2026-12-02T10:00:00Z',
+  });
+
+  assert.equal(minimalUser.name, 'bare@example.com');
+  assert.equal(minimalUser.provider, 'email');
+  assert.equal(minimalUser.verified, false);
+  assert.equal(minimalUser.status, 'active');
+  assert.equal(minimalUser.createdAt, '2026-12-02');
+  assert.equal(minimalUser.lastLogin, undefined);
+  assert.equal(minimalUser.goal, undefined);
+  assert.equal(minimalUser.tdee, undefined);
+  assert.equal(minimalUser.kPoints, undefined);
+  assert.deepEqual(minimalUser.sessions, []);
+  assert.equal('avatarBg' in minimalUser, false);
+  assert.equal('avatarText' in minimalUser, false);
+  assert.equal('phone' in minimalUser, false);
+  assert.equal('securityLevel' in minimalUser, false);
+  assert.equal('twoFactorEnabled' in minimalUser, false);
+  assert.equal('auditLogs' in minimalUser, false);
+});
+
+test('normalizeUserSession maps backend session DTOs without fake strings', () => {
+  const session = normalizeUserSession({
+    id: 'ses-99',
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)',
+    ipAddress: '10.0.0.5',
+    createdAt: '2026-12-07T09:00:00Z',
+    expiresAt: '2026-12-14T09:00:00Z',
+  });
+
+  assert.equal(session.id, 'ses-99');
+  assert.equal(session.device, 'Mozilla/5.0 (Macintosh; Intel Mac OS X)');
+  assert.equal(session.icon, 'laptop');
+  assert.equal(session.os, undefined);
+  assert.equal(session.location, undefined);
+  assert.equal(session.ip, '10.0.0.5');
+  assert.equal(session.createdAt, '2026-12-07T09:00:00Z');
+  assert.equal(session.lastActive, undefined);
+  assert.equal(session.expiresAt, '2026-12-14T09:00:00Z');
+  assert.equal(session.current, false);
+
+  const emptySession = normalizeUserSession({ id: 'ses-empty' });
+  assert.equal(emptySession.device, '');
+  assert.equal(emptySession.icon, 'devices');
+  assert.equal(emptySession.location, undefined);
+  assert.equal(emptySession.ip, undefined);
 });

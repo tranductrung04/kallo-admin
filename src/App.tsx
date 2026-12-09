@@ -72,11 +72,10 @@ interface UserDetailRouteProps {
   users: KalloUser[];
   currentAdminId?: string;
   onBack: () => void;
-  onConfirmLockToggle: (userId: string) => void;
-  onAssignRole: (userId: string, role: UserRole) => void;
-  onRevokeAllSessions: (userId: string) => void;
-  onRevokeSingleSession: (userId: string, sessionId: string) => void;
-  onToggleTwoFactor: (userId: string) => void;
+  onConfirmLockToggle: (userId: string) => Promise<KalloUser | null>;
+  onAssignRole: (userId: string, role: UserRole) => Promise<KalloUser | null>;
+  onRevokeAllSessions: (userId: string) => Promise<KalloUser | null>;
+  onRevokeSingleSession: (userId: string, sessionId: string) => Promise<KalloUser | null>;
   onNotify: (type: ToastMessage['type'], title: string, description?: string) => void;
 }
 
@@ -88,18 +87,19 @@ function UserDetailRoute({
   onAssignRole,
   onRevokeAllSessions,
   onRevokeSingleSession,
-  onToggleTwoFactor,
   onNotify,
 }: UserDetailRouteProps) {
   const { userId } = useParams<{ userId: string }>();
   const matchedInState = users.find((u) => normalizeEntityId(u.id) === normalizeEntityId(userId ?? ''));
   const [fetchedUser, setFetchedUser] = useState<KalloUser | null>(null);
-  const [loading, setLoading] = useState(!matchedInState);
+  const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [detailRevision, setDetailRevision] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     if (!userId) return;
+    setFetchedUser(null);
     setLoading(!matchedInState);
     setNotFound(false);
     kalloApi
@@ -119,9 +119,20 @@ function UserDetailRoute({
     return () => {
       cancelled = true;
     };
-  }, [userId, matchedInState]);
+  }, [userId]);
 
-  const targetUser = matchedInState ?? fetchedUser;
+  const refreshDetail = useCallback(async () => {
+    setDetailRevision((rev) => rev + 1);
+    if (!userId) return;
+    try {
+      const res = await kalloApi.getUser(userId);
+      setFetchedUser(res.user);
+    } catch {
+      // ignore background refresh error
+    }
+  }, [userId]);
+
+  const targetUser = fetchedUser ?? matchedInState;
   if (loading && !targetUser) {
     return (
       <div className="p-8 text-center text-sm font-semibold text-on-surface-variant">
@@ -137,12 +148,36 @@ function UserDetailRoute({
       key={targetUser.id}
       user={targetUser}
       currentAdminId={currentAdminId}
+      detailRevision={detailRevision}
       onBack={onBack}
-      onConfirmLockToggle={onConfirmLockToggle}
-      onAssignRole={onAssignRole}
-      onRevokeAllSessions={onRevokeAllSessions}
-      onRevokeSingleSession={onRevokeSingleSession}
-      onToggleTwoFactor={onToggleTwoFactor}
+      onConfirmLockToggle={async (id) => {
+        const updated = await onConfirmLockToggle(id);
+        if (updated) {
+          setFetchedUser(updated);
+          await refreshDetail();
+        }
+      }}
+      onAssignRole={async (id, role) => {
+        const updated = await onAssignRole(id, role);
+        if (updated) {
+          setFetchedUser(updated);
+          await refreshDetail();
+        }
+      }}
+      onRevokeAllSessions={async (id) => {
+        const updated = await onRevokeAllSessions(id);
+        if (updated) {
+          setFetchedUser(updated);
+          await refreshDetail();
+        }
+      }}
+      onRevokeSingleSession={async (id, sessionId) => {
+        const updated = await onRevokeSingleSession(id, sessionId);
+        if (updated) {
+          setFetchedUser(updated);
+          await refreshDetail();
+        }
+      }}
       onNotify={onNotify}
     />
   );
@@ -450,6 +485,15 @@ export default function App() {
     return () => setOnUnauthorized(null);
   }, [navigate, notify, t]);
 
+  const refreshUsersStats = useCallback(async () => {
+    try {
+      const stats = await kalloApi.getUsersStats();
+      setUsersStats(stats);
+    } catch {
+      // ignore background stats refresh error
+    }
+  }, []);
+
   // Hydrate all resources once authenticated
   const hydrateAll = useCallback(async () => {
     const results = await Promise.allSettled([
@@ -490,7 +534,11 @@ export default function App() {
     if (usersRes.status === 'fulfilled') {
       setUsers(usersRes.value.items);
       setUsersTotal(usersRes.value.total);
-      setUsersStats(usersRes.value.stats);
+      if (usersRes.value.stats) {
+        setUsersStats(usersRes.value.stats);
+      } else {
+        void refreshUsersStats();
+      }
     }
     if (foodsRes.status === 'fulfilled') {
       setFoods(foodsRes.value.items);
@@ -533,7 +581,7 @@ export default function App() {
         notify('error', title, detail);
       }
     }
-  }, [notify, t]);
+  }, [notify, refreshUsersStats, t]);
 
   useEffect(() => {
     if (authUser) {
@@ -617,6 +665,8 @@ export default function App() {
     clearAuthTokens();
     setAuthUser(null);
     setUsers([]);
+    setUsersTotal(0);
+    setUsersStats(undefined);
     setFoods([]);
     setDashboardData(null);
     setNotifications([]);
@@ -646,7 +696,9 @@ export default function App() {
         const res = await kalloApi.listUsers(params);
         setUsers(res.items);
         setUsersTotal(res.total);
-        setUsersStats(res.stats);
+        if (res.stats) {
+          setUsersStats(res.stats);
+        }
       } catch (err) {
         showApiError(err);
       }
@@ -694,6 +746,7 @@ export default function App() {
         const res = await kalloApi.createUser(input);
         setUsers((prev) => [res.user, ...prev]);
         setUsersTotal((prev) => prev + 1);
+        void refreshUsersStats();
         notify('success', t('toast.userAdded', { name: res.user.name }), `${res.user.id} · ${res.user.role}`);
         return true;
       } catch (err) {
@@ -701,15 +754,16 @@ export default function App() {
         return false;
       }
     },
-    [notify, showApiError, t]
+    [notify, refreshUsersStats, showApiError, t]
   );
 
   const handleToggleUserLock = useCallback(
-    async (userId: string) => {
+    async (userId: string): Promise<KalloUser | null> => {
       try {
         const res = await kalloApi.toggleUserLock(userId);
         const updated = res.user;
         setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+        void refreshUsersStats();
         notify(
           updated.status === 'locked' ? 'warning' : 'success',
           updated.status === 'locked'
@@ -717,66 +771,57 @@ export default function App() {
             : t('toast.userUnlocked', { name: updated.name }),
           updated.status === 'locked' ? t('toast.userLockedDesc') : t('toast.userUnlockedDesc')
         );
+        return updated;
       } catch (err) {
         showApiError(err);
+        return null;
       }
     },
-    [notify, showApiError, t]
+    [notify, refreshUsersStats, showApiError, t]
   );
 
   const handleAssignRole = useCallback(
-    async (userId: string, role: UserRole) => {
+    async (userId: string, role: UserRole): Promise<KalloUser | null> => {
       try {
         const res = await kalloApi.assignUserRole(userId, role);
         const updated = res.user;
         setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+        void refreshUsersStats();
         notify('success', t('toast.roleUpdated'), t('toast.roleUpdatedDesc', { role }));
+        return updated;
       } catch (err) {
         showApiError(err);
+        return null;
       }
     },
-    [notify, showApiError, t]
+    [notify, refreshUsersStats, showApiError, t]
   );
 
   const handleRevokeAllSessions = useCallback(
-    async (userId: string) => {
+    async (userId: string): Promise<KalloUser | null> => {
       try {
         const res = await kalloApi.revokeAllSessions(userId);
         setUsers((prev) => prev.map((u) => (u.id === res.user.id ? res.user : u)));
         notify('warning', t('toast.sessionsRevoked'), t('toast.sessionsRevokedDesc'));
+        return res.user;
       } catch (err) {
         showApiError(err);
+        return null;
       }
     },
     [notify, showApiError, t]
   );
 
   const handleRevokeSingleSession = useCallback(
-    async (userId: string, sessionId: string) => {
+    async (userId: string, sessionId: string): Promise<KalloUser | null> => {
       try {
         const res = await kalloApi.revokeSingleSession(userId, sessionId);
         setUsers((prev) => prev.map((u) => (u.id === res.user.id ? res.user : u)));
         notify('info', t('toast.sessionRevoked'), t('toast.sessionRevokedDesc'));
+        return res.user;
       } catch (err) {
         showApiError(err);
-      }
-    },
-    [notify, showApiError, t]
-  );
-
-  const handleToggleTwoFactor = useCallback(
-    async (userId: string) => {
-      try {
-        const res = await kalloApi.toggleTwoFactor(userId);
-        const updated = res.user;
-        setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-        notify(
-          'info',
-          updated.twoFactorEnabled ? t('toast.twoFaOn') : t('toast.twoFaOff'),
-          t('toast.twoFaAccount', { name: updated.name })
-        );
-      } catch (err) {
-        showApiError(err);
+        return null;
       }
     },
     [notify, showApiError, t]
@@ -1133,7 +1178,6 @@ export default function App() {
                 onAssignRole={handleAssignRole}
                 onRevokeAllSessions={handleRevokeAllSessions}
                 onRevokeSingleSession={handleRevokeSingleSession}
-                onToggleTwoFactor={handleToggleTwoFactor}
                 onNotify={notify}
               />
             }

@@ -16,8 +16,8 @@ import {
   ShieldCheck,
   UserPlus,
 } from 'lucide-react';
-import { KalloUser, UserRole } from '../types/kallo';
-import { UsersListResponse } from '../api/client';
+import { GoalType, KalloUser, UserRole } from '../types/kallo';
+import { kalloApi, UsersListResponse } from '../api/client';
 import { useI18n } from '../contexts/LanguageContext';
 import { SafeImage } from '../components/SafeImage';
 import { TablePagination } from '../components/TablePagination';
@@ -29,7 +29,12 @@ export interface CreateUserInput {
   email: string;
   password: string;
   role: UserRole;
-  goal: string;
+  goal?: string;
+}
+
+function formatPct(part: number, total: number, locale: string): string {
+  if (total <= 0) return '0';
+  return ((part / total) * 100).toLocaleString(locale, { maximumFractionDigits: 1 });
 }
 
 interface UsersViewProps {
@@ -64,9 +69,11 @@ export const UsersView: React.FC<UsersViewProps> = ({
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [colsOpen, setColsOpen] = useState(false);
   const [showVerifiedCol, setShowVerifiedCol] = useState(true);
+  const [showCreatedCol, setShowCreatedCol] = useState(true);
   const [showLastLoginCol, setShowLastLoginCol] = useState(true);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
 
@@ -75,7 +82,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
   const [newPassword, setNewPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [newRole, setNewRole] = useState<UserRole>('USER');
-  const [newGoal, setNewGoal] = useState(t('users.defaultGoal'));
+  const [newGoal, setNewGoal] = useState<'' | GoalType>('');
 
   useEffect(() => {
     if (!onQueryChange) return;
@@ -87,9 +94,6 @@ export const UsersView: React.FC<UsersViewProps> = ({
       pageSize,
     });
   }, [onQueryChange, search, roleFilter, statusFilter, page, pageSize]);
-
-  const lockedCount = useMemo(() => users.filter((u) => u.status === 'locked').length, [users]);
-  const adminCount = useMemo(() => users.filter((u) => u.role === 'ADMIN').length, [users]);
 
   const isServerPaged = typeof serverTotal === 'number' && Boolean(onQueryChange);
 
@@ -116,21 +120,57 @@ export const UsersView: React.FC<UsersViewProps> = ({
   const safePage = Math.min(page, totalPages);
   const paged = isServerPaged ? users : filtered.slice((safePage - 1) * pageSize, safePage * pageSize);
 
-  const handleExportCsv = () => {
-    const headers =
-      lang === 'en'
-        ? ['ID', 'Full Name', 'Email', 'Role', 'Status', 'Goal', 'TDEE', 'Last Login']
-        : ['ID', 'Họ tên', 'Email', 'Vai trò', 'Trạng thái', 'Mục tiêu', 'TDEE', 'Đăng nhập cuối'];
-    const rows = filtered.map((u) => [u.id, u.name, u.email, u.role, u.status, u.goal, String(u.tdee), u.lastLogin]);
-    const csv = [headers, ...rows].map((r) => r.map((c) => `"${c}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'kallo_users_export.csv';
-    a.click();
-    URL.revokeObjectURL(url);
-    onNotify('success', t('users.exportTitle'), t('users.exportDesc', { count: filtered.length }));
+  const visibleColumnCount =
+    5 + Number(showVerifiedCol) + Number(showCreatedCol) + Number(showLastLoginCol);
+
+  const handleExportCsv = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      let exportUsers = filtered;
+      if (isServerPaged && totalItems > paged.length) {
+        try {
+          const res = await kalloApi.listUsers({
+            search,
+            role: roleFilter,
+            status: statusFilter,
+            page: 1,
+            pageSize: Math.min(totalItems, 1000),
+          });
+          exportUsers = res.items;
+        } catch {
+          exportUsers = filtered;
+        }
+      }
+      const headers =
+        lang === 'en'
+          ? ['ID', 'Full Name', 'Email', 'Provider', 'Verified', 'Role', 'Status', 'Created At', 'Last Login']
+          : ['ID', 'Họ tên', 'Email', 'Phương thức', 'Xác minh', 'Vai trò', 'Trạng thái', 'Ngày tạo', 'Đăng nhập cuối'];
+      const rows = exportUsers.map((u) => [
+        u.id,
+        u.name,
+        u.email,
+        u.provider === 'google' ? 'Google' : 'Email',
+        u.verified ? 'true' : 'false',
+        u.role,
+        u.status,
+        u.createdAt || '',
+        u.lastLogin || '',
+      ]);
+      const csv = [headers, ...rows]
+        .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'kallo_users_export.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+      onNotify('success', t('users.exportTitle'), t('users.exportDesc', { count: exportUsers.length }));
+    } finally {
+      setExporting(false);
+    }
   };
 
   const handleCreateUser = async (e: React.FormEvent) => {
@@ -147,13 +187,14 @@ export const UsersView: React.FC<UsersViewProps> = ({
         email: newEmail.trim(),
         password: newPassword,
         role: newRole,
-        goal: newGoal.trim() || t('users.defaultGoal'),
+        ...(newGoal ? { goal: newGoal } : {}),
       });
       if (ok !== false) {
         setAddModalOpen(false);
         setNewName('');
         setNewEmail('');
         setNewPassword('');
+        setNewGoal('');
         setShowNewPassword(false);
       }
     } finally {
@@ -175,8 +216,9 @@ export const UsersView: React.FC<UsersViewProps> = ({
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={handleExportCsv}
-            className="h-10 px-4 rounded-xl bg-surface-container-lowest border border-outline-variant/60 text-xs font-bold text-on-surface hover:bg-surface-container-low inline-flex items-center gap-2"
+            disabled={exporting}
+            onClick={() => void handleExportCsv()}
+            className="h-10 px-4 rounded-xl bg-surface-container-lowest border border-outline-variant/60 text-xs font-bold text-on-surface hover:bg-surface-container-low inline-flex items-center gap-2 disabled:opacity-60"
           >
             <Download className="w-[18px] h-[18px]" />
             {t('common.exportCsv')}
@@ -197,30 +239,54 @@ export const UsersView: React.FC<UsersViewProps> = ({
         <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-4 sm:p-5">
           <p className="text-xs font-bold text-on-surface-variant">{t('users.kpiTotal')}</p>
           <p className="text-2xl font-extrabold text-on-surface mt-2 tabular-nums">
-            {(serverStats?.totalUsers ?? totalItems).toLocaleString(numberLocale)}
+            {serverStats ? serverStats.totalUsers.toLocaleString(numberLocale) : '…'}
           </p>
-          <p className="text-[11.5px] text-emerald-700 dark:text-emerald-400 font-semibold mt-1">{t('users.kpiTotalSub')}</p>
+          <p className="text-[11.5px] text-emerald-700 dark:text-emerald-400 font-semibold mt-1">
+            {serverStats
+              ? t('users.kpiTotalSub', {
+                  count: Math.max(0, serverStats.totalUsers - serverStats.adminCount).toLocaleString(numberLocale),
+                })
+              : '—'}
+          </p>
         </div>
         <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-4 sm:p-5">
           <p className="text-xs font-bold text-on-surface-variant">{t('users.kpiActive')}</p>
           <p className="text-2xl font-extrabold text-emerald-700 dark:text-emerald-400 mt-2 tabular-nums">
-            {(serverStats?.activeUsers ?? users.filter((u) => u.status === 'active').length).toLocaleString(numberLocale)}
+            {serverStats ? serverStats.activeUsers.toLocaleString(numberLocale) : '…'}
           </p>
-          <p className="text-[11.5px] text-on-surface-variant mt-1">{t('users.kpiActiveSub')}</p>
+          <p className="text-[11.5px] text-on-surface-variant mt-1">
+            {serverStats
+              ? t('users.kpiActiveSub', {
+                  pct: formatPct(serverStats.activeUsers, serverStats.totalUsers, numberLocale),
+                })
+              : '—'}
+          </p>
         </div>
         <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-4 sm:p-5">
           <p className="text-xs font-bold text-on-surface-variant">{t('users.kpiLocked')}</p>
           <p className="text-2xl font-extrabold text-error dark:text-red-400 mt-2 tabular-nums">
-            {serverStats?.lockedCount ?? lockedCount}
+            {serverStats ? serverStats.lockedCount.toLocaleString(numberLocale) : '…'}
           </p>
-          <p className="text-[11.5px] text-on-surface-variant mt-1">{t('users.kpiLockedSub')}</p>
+          <p className="text-[11.5px] text-on-surface-variant mt-1">
+            {serverStats
+              ? t('users.kpiLockedSub', {
+                  pct: formatPct(serverStats.lockedCount, serverStats.totalUsers, numberLocale),
+                })
+              : '—'}
+          </p>
         </div>
         <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-4 sm:p-5">
           <p className="text-xs font-bold text-on-surface-variant">{t('users.kpiAdmins')}</p>
           <p className="text-2xl font-extrabold text-primary dark:text-primary-fixed-dim mt-2 tabular-nums">
-            {serverStats?.adminCount ?? adminCount}
+            {serverStats ? serverStats.adminCount.toLocaleString(numberLocale) : '…'}
           </p>
-          <p className="text-[11.5px] text-on-surface-variant mt-1">{t('users.kpiAdminsSub')}</p>
+          <p className="text-[11.5px] text-on-surface-variant mt-1">
+            {serverStats
+              ? t('users.kpiAdminsSub', {
+                  pct: formatPct(serverStats.adminCount, serverStats.totalUsers, numberLocale),
+                })
+              : '—'}
+          </p>
         </div>
       </div>
 
@@ -295,6 +361,15 @@ export const UsersView: React.FC<UsersViewProps> = ({
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
+                    checked={showCreatedCol}
+                    onChange={(e) => setShowCreatedCol(e.target.checked)}
+                    className="accent-primary"
+                  />
+                  <span>{t('users.colCreated')}</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
                     checked={showLastLoginCol}
                     onChange={(e) => setShowLastLoginCol(e.target.checked)}
                     className="accent-primary"
@@ -315,6 +390,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
                 {showVerifiedCol && <th className="py-3.5 px-4">{t('dash.colVerified')}</th>}
                 <th className="py-3.5 px-4">{t('users.colRole')}</th>
                 <th className="py-3.5 px-4">{t('dash.colStatus')}</th>
+                {showCreatedCol && <th className="py-3.5 px-4">{t('users.colCreated')}</th>}
                 {showLastLoginCol && <th className="py-3.5 px-4">{t('users.colLastLogin')}</th>}
                 <th className="py-3.5 px-5 text-right">{t('users.colActions')}</th>
               </tr>
@@ -329,7 +405,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
                         alt={u.name}
                         className="w-9 h-9 rounded-full object-cover shrink-0"
                         fallbackText={u.initials}
-                        fallbackClassName={`${u.avatarBg} ${u.avatarText} text-xs`}
+                        fallbackClassName="bg-primary-fixed text-primary dark:text-primary-fixed-dim text-xs"
                       />
                       <div>
                         <button
@@ -421,7 +497,8 @@ export const UsersView: React.FC<UsersViewProps> = ({
                     )}
                   </td>
 
-                  {showLastLoginCol && <td className="py-3.5 px-4 text-xs text-on-surface-variant">{u.lastLogin}</td>}
+                  {showCreatedCol && <td className="py-3.5 px-4 text-xs text-on-surface-variant tabular-nums">{u.createdAt || '—'}</td>}
+                  {showLastLoginCol && <td className="py-3.5 px-4 text-xs text-on-surface-variant tabular-nums">{u.lastLogin || '—'}</td>}
 
                   <td className="py-3.5 px-5 text-right relative">
                     <button
@@ -495,7 +572,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
               ))}
               {paged.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-sm text-on-surface-variant">
+                  <td colSpan={visibleColumnCount} className="py-10 text-center text-sm text-on-surface-variant">
                     {t('users.empty')}
                   </td>
                 </tr>
@@ -554,7 +631,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
                     required
                     value={newEmail}
                     onChange={(e) => setNewEmail(e.target.value)}
-                    placeholder="thaovy@kallo.vn"
+                    placeholder={t('users.emailPlaceholder')}
                     className="w-full h-10 px-3.5 rounded-xl border border-outline-variant text-sm focus:outline-none focus:border-primary"
                   />
                 </div>
@@ -599,12 +676,16 @@ export const UsersView: React.FC<UsersViewProps> = ({
 
                 <div>
                   <label className="block text-xs font-bold text-on-surface mb-1">{t('users.goal')}</label>
-                  <input
-                    type="text"
+                  <select
                     value={newGoal}
-                    onChange={(e) => setNewGoal(e.target.value)}
-                    className="w-full h-10 px-3.5 rounded-xl border border-outline-variant text-sm focus:outline-none focus:border-primary"
-                  />
+                    onChange={(e) => setNewGoal(e.target.value as '' | GoalType)}
+                    className="w-full h-10 px-3 rounded-xl border border-outline-variant bg-surface-container-lowest text-sm font-semibold text-on-surface focus:outline-none focus:border-primary"
+                  >
+                    <option value="">{t('users.goalNotSet')}</option>
+                    <option value="LOSE_WEIGHT">{t('notif.goalLoseWeight')}</option>
+                    <option value="MAINTAIN_WEIGHT">{t('notif.goalMaintainWeight')}</option>
+                    <option value="GAIN_WEIGHT">{t('notif.goalGainWeight')}</option>
+                  </select>
                 </div>
 
               <div className="pt-4 flex justify-end gap-2.5 border-t border-outline-variant/30">

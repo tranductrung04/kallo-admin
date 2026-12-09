@@ -38,6 +38,7 @@ import {
   StreakOverrideKind,
   SubmissionStatus,
   UserRole,
+  UserSession,
   UserStatus,
 } from '../types/kallo';
 import { BADGE_RULE_LABELS, isBadgeRuleType } from '../constants/badgeIcons';
@@ -294,43 +295,101 @@ function formatDateShort(value: unknown): string {
   return trimmed;
 }
 
+function firstNonEmptyString(...values: unknown[]): string | undefined {
+  for (const v of values) {
+    if (typeof v === 'string' && v.trim().length > 0) {
+      return v.trim();
+    }
+  }
+  return undefined;
+}
+
+function deriveSessionIcon(icon: string | undefined, device: string, os?: string): string {
+  if (icon) return icon;
+  const combined = `${os ?? ''} ${device}`;
+  if (/android|ios|iphone|ipad|mobile/i.test(combined)) return 'smartphone';
+  if (/mac|windows|linux|web|chrome|safari|firefox|edge/i.test(combined)) return 'laptop';
+  return 'devices';
+}
+
+export function normalizeUserSession(raw: unknown): UserSession {
+  const s = isRecord(raw) ? raw : {};
+  const device = firstNonEmptyString(s.device, s.deviceName, s.deviceInfo, s.userAgent) ?? '';
+  const os = firstNonEmptyString(s.os, s.platform, s.devicePlatform);
+  const explicitIcon = firstNonEmptyString(s.icon);
+
+  return {
+    id: String(s.id ?? s.sessionId ?? ''),
+    device,
+    os,
+    icon: deriveSessionIcon(explicitIcon, device, os),
+    location: firstNonEmptyString(s.location),
+    ip: firstNonEmptyString(s.ip, s.ipAddress),
+    createdAt: firstNonEmptyString(s.createdAt),
+    lastActive: firstNonEmptyString(s.lastActive, s.lastUsedAt, s.updatedAt),
+    expiresAt: firstNonEmptyString(s.expiresAt),
+    current: Boolean(s.current ?? s.isCurrent ?? false),
+  };
+}
+
 export function normalizeKalloUser(raw: unknown): KalloUser {
   const u = isRecord(raw) ? raw : {};
+  const profile = isRecord(u.profile)
+    ? u.profile
+    : isRecord(u.healthProfile)
+      ? u.healthProfile
+      : undefined;
   const email = typeof u.email === 'string' ? u.email : '';
-  const rawName = [u.name, u.displayName, u.fullName, u.username].find(
-    (v): v is string => typeof v === 'string' && v.trim().length > 0
-  );
-  const name = rawName ? rawName.trim() : email || 'User';
+  const name = firstNonEmptyString(u.displayName, u.name, u.fullName, u.username) ?? (email || '');
   const roleRaw = String(u.role ?? 'USER').toUpperCase();
   const role: UserRole = roleRaw === 'ADMIN' ? 'ADMIN' : 'USER';
   const statusRaw = String(u.status ?? 'ACTIVE').toUpperCase();
   const status: UserStatus = statusRaw === 'LOCKED' || statusRaw === 'DISABLED' ? 'locked' : 'active';
   const providerRaw = String(u.provider ?? u.authProvider ?? 'EMAIL').toUpperCase();
   const provider = providerRaw === 'GOOGLE' || Boolean(u.googleLinked) ? 'google' : 'email';
-  const verified = Boolean(u.verified ?? u.emailVerified ?? false);
+  const verified = Boolean(u.emailVerified ?? u.verified ?? false);
+
+  const goal = firstNonEmptyString(u.goal, u.goalType, profile?.goal, profile?.goalType);
+
+  const rawTdee =
+    u.tdee ??
+    u.targetCalories ??
+    u.dailyCalorieTarget ??
+    profile?.tdee ??
+    profile?.targetCalories ??
+    profile?.dailyCalorieTarget;
+  const parsedTdee = rawTdee !== null && rawTdee !== undefined && rawTdee !== '' ? Number(rawTdee) : NaN;
+  const tdee = Number.isFinite(parsedTdee) && parsedTdee > 0 ? Math.round(parsedTdee) : undefined;
+
+  const rawPoints = u.kPoints ?? u.points ?? u.allTimePoints;
+  const parsedPoints =
+    rawPoints !== null && rawPoints !== undefined && rawPoints !== '' ? Number(rawPoints) : NaN;
+  const kPoints =
+    Number.isFinite(parsedPoints) && parsedPoints >= 0 ? Math.trunc(parsedPoints) : undefined;
+
+  const rawLastLogin = firstNonEmptyString(u.lastLogin, u.lastLoginAt);
+  const rawSessions = Array.isArray(u.sessions)
+    ? u.sessions
+    : Array.isArray(u.activeSessions)
+      ? u.activeSessions
+      : [];
 
   return {
     id: String(u.id ?? ''),
     name,
     email,
-    phone: typeof u.phone === 'string' ? u.phone : '',
-    avatar: typeof u.avatar === 'string' ? u.avatar : typeof u.avatarUrl === 'string' ? u.avatarUrl : undefined,
-    initials: typeof u.initials === 'string' && u.initials.trim() ? u.initials.trim() : deriveInitials(name, email),
-    avatarBg: typeof u.avatarBg === 'string' && u.avatarBg ? u.avatarBg : 'bg-primary-fixed',
-    avatarText: typeof u.avatarText === 'string' && u.avatarText ? u.avatarText : 'text-primary',
+    avatar: firstNonEmptyString(u.avatar, u.avatarUrl),
+    initials: firstNonEmptyString(u.initials) ?? deriveInitials(name, email),
     provider,
     verified,
     role,
     status,
-    goal: typeof u.goal === 'string' && u.goal ? u.goal : '—',
-    tdee: Number(u.tdee ?? 0) || 0,
-    kPoints: Number(u.kPoints ?? u.points ?? 0) || 0,
+    goal,
+    tdee,
+    kPoints,
     createdAt: formatDateShort(u.createdAt),
-    lastLogin: formatDateShort(u.lastLogin ?? u.lastLoginAt ?? u.createdAt),
-    securityLevel: typeof u.securityLevel === 'string' && u.securityLevel ? u.securityLevel : verified ? 'Standard' : 'Unverified',
-    twoFactorEnabled: Boolean(u.twoFactorEnabled ?? false),
-    sessions: Array.isArray(u.sessions) ? u.sessions : [],
-    auditLogs: Array.isArray(u.auditLogs) ? u.auditLogs : [],
+    lastLogin: rawLastLogin ? formatDateShort(rawLastLogin) : undefined,
+    sessions: rawSessions.map(normalizeUserSession),
   };
 }
 
