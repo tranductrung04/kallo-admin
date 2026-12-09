@@ -81,7 +81,7 @@ export const UsersView: React.FC<UsersViewProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(8);
 
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');

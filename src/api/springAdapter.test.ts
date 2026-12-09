@@ -26,6 +26,7 @@ import {
   normalizePagedResult,
   normalizePushCampaignItem,
   normalizeUserSession,
+  toBackendActivityCategory,
   unwrapSpringPayload,
 } from './springAdapter';
 import {
@@ -658,4 +659,19 @@ test('normalizeUserSession maps backend session DTOs without fake strings', () =
   assert.equal(emptySession.icon, 'devices');
   assert.equal(emptySession.location, undefined);
   assert.equal(emptySession.ip, undefined);
+});
+
+test('toBackendActivityCategory maps Vietnamese labels and backend enums cleanly', () => {
+  assert.equal(toBackendActivityCategory('Đi bộ'), 'WALKING');
+  assert.equal(toBackendActivityCategory('Chạy'), 'RUNNING');
+  assert.equal(toBackendActivityCategory('Đạp xe'), 'CYCLING');
+  assert.equal(toBackendActivityCategory('Bơi'), 'SWIMMING');
+  assert.equal(toBackendActivityCategory('Gym'), 'GYM');
+  assert.equal(toBackendActivityCategory('Thân và tâm'), 'MIND_BODY');
+  assert.equal(toBackendActivityCategory('Thể thao'), 'SPORT');
+  assert.equal(toBackendActivityCategory('CARDIO'), 'CARDIO');
+  assert.equal(toBackendActivityCategory('all'), undefined);
+  assert.equal(toBackendActivityCategory('ALL'), undefined);
+  assert.equal(toBackendActivityCategory(''), undefined);
+  assert.equal(toBackendActivityCategory(undefined), undefined);
 });

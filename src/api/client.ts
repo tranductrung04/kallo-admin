@@ -1,4 +1,5 @@
 import {
+  ActivityCategory,
   ActivityTypeItem,
   AdminAuditLogItem,
   AdminBadgeRecipient,
@@ -12,6 +13,7 @@ import {
   AdminStreakAdjustmentResult,
   AdminUserGameState,
   BadgeItem,
+  BadgeRuleType,
   ChronicConditionItem,
   CreateCampaignPayload,
   CreateTemplatePayload,
@@ -63,6 +65,7 @@ import {
   normalizeNotificationPage,
   normalizePagedResult,
   normalizePushCampaignItem,
+  toBackendActivityCategory,
   unwrapSpringPayload,
 } from './springAdapter';
 
@@ -720,9 +723,32 @@ export const kalloApi = {
   },
 
   // Ingredients
-  listIngredients: async () => {
-    const raw = await requestRaw<unknown>('/admin/ingredients?page=0&size=100');
-    return { items: normalizeListResult<unknown>(raw).map(normalizeIngredientItem) };
+  listIngredients: async (params?: {
+    q?: string;
+    allergen?: 'ALL' | 'allergen' | 'safe';
+    status?: 'ALL' | 'active' | 'inactive';
+    page?: number;
+    size?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.q?.trim()) qs.set('q', params.q.trim());
+    if (params?.allergen === 'allergen') qs.set('allergen', 'true');
+    if (params?.allergen === 'safe') qs.set('allergen', 'false');
+    if (params?.status === 'active') qs.set('active', 'true');
+    if (params?.status === 'inactive') qs.set('active', 'false');
+    const page = params?.page ?? 1;
+    const size = params?.size ?? 100;
+    qs.set('page', String(toZeroBasedPage(page)));
+    qs.set('size', String(size));
+    const raw = await requestRaw<unknown>(`/admin/ingredients?${qs.toString()}`);
+    const paged = normalizePagedResult<unknown>(raw, page, size);
+    return {
+      items: paged.items.map(normalizeIngredientItem),
+      total: paged.total,
+      page: extractZeroBasedPage(paged.raw, page),
+      pageSize: paged.pageSize,
+      totalPages: paged.totalPages,
+    };
   },
   createIngredient: async (item: Partial<IngredientItem>) => {
     const raw = await requestRaw<unknown>('/admin/ingredients', { method: 'POST', body: JSON.stringify(item) });
@@ -748,9 +774,34 @@ export const kalloApi = {
   },
 
   // Activity Types
-  listActivities: async () => {
-    const raw = await requestRaw<unknown>('/admin/activity-types?page=0&size=100');
-    return { items: normalizeListResult<unknown>(raw).map(normalizeActivityTypeItem) };
+  listActivities: async (params?: {
+    q?: string;
+    category?: 'all' | ActivityCategory;
+    status?: 'all' | 'active' | 'inactive';
+    sort?: string;
+    page?: number;
+    size?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.q?.trim()) qs.set('q', params.q.trim());
+    const category = toBackendActivityCategory(params?.category);
+    if (category) qs.set('category', category);
+    if (params?.status === 'active') qs.set('active', 'true');
+    if (params?.status === 'inactive') qs.set('active', 'false');
+    qs.set('sort', params?.sort?.trim() || 'sortOrder,asc');
+    const page = params?.page ?? 1;
+    const size = params?.size ?? 100;
+    qs.set('page', String(toZeroBasedPage(page)));
+    qs.set('size', String(size));
+    const raw = await requestRaw<unknown>(`/admin/activity-types?${qs.toString()}`);
+    const paged = normalizePagedResult<unknown>(raw, page, size);
+    return {
+      items: paged.items.map(normalizeActivityTypeItem),
+      total: paged.total,
+      page: extractZeroBasedPage(paged.raw, page),
+      pageSize: paged.pageSize,
+      totalPages: paged.totalPages,
+    };
   },
   createActivity: async (item: Partial<ActivityTypeItem>) => {
     const raw = await requestRaw<unknown>('/admin/activity-types', { method: 'POST', body: JSON.stringify(item) });
@@ -776,9 +827,30 @@ export const kalloApi = {
   },
 
   // Chronic Conditions
-  listConditions: async () => {
-    const raw = await requestRaw<unknown>('/admin/chronic-conditions?page=0&size=100&includeUsage=true');
-    return { items: normalizeListResult<unknown>(raw).map(normalizeChronicConditionItem) };
+  listConditions: async (params?: {
+    q?: string;
+    status?: 'all' | 'active' | 'inactive';
+    page?: number;
+    size?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.q?.trim()) qs.set('q', params.q.trim());
+    if (params?.status === 'active') qs.set('active', 'true');
+    if (params?.status === 'inactive') qs.set('active', 'false');
+    qs.set('includeUsage', 'true');
+    const page = params?.page ?? 1;
+    const size = params?.size ?? 100;
+    qs.set('page', String(toZeroBasedPage(page)));
+    qs.set('size', String(size));
+    const raw = await requestRaw<unknown>(`/admin/chronic-conditions?${qs.toString()}`);
+    const paged = normalizePagedResult<unknown>(raw, page, size);
+    return {
+      items: paged.items.map(normalizeChronicConditionItem),
+      total: paged.total,
+      page: extractZeroBasedPage(paged.raw, page),
+      pageSize: paged.pageSize,
+      totalPages: paged.totalPages,
+    };
   },
   createCondition: async (item: Partial<ChronicConditionItem>) => {
     const payload = {
@@ -822,9 +894,35 @@ export const kalloApi = {
   },
 
   // Badges
-  listBadges: async () => {
-    const raw = await requestRaw<unknown>('/admin/badges?page=0&size=100&includeStats=true');
-    return { items: normalizeListResult<unknown>(raw).map(normalizeBadgeItem) };
+  listBadges: async (params?: {
+    q?: string;
+    ruleType?: 'ALL' | BadgeRuleType;
+    status?: 'ALL' | 'active' | 'inactive';
+    sort?: string;
+    page?: number;
+    size?: number;
+  }) => {
+    const qs = new URLSearchParams();
+    if (params?.q?.trim()) qs.set('q', params.q.trim());
+    const ruleType = normalizeEnumFilter(params?.ruleType);
+    if (ruleType) qs.set('ruleType', ruleType);
+    if (params?.status === 'active') qs.set('active', 'true');
+    if (params?.status === 'inactive') qs.set('active', 'false');
+    qs.set('includeStats', 'true');
+    qs.set('sort', params?.sort?.trim() || 'sortOrder,asc');
+    const page = params?.page ?? 1;
+    const size = params?.size ?? 100;
+    qs.set('page', String(toZeroBasedPage(page)));
+    qs.set('size', String(size));
+    const raw = await requestRaw<unknown>(`/admin/badges?${qs.toString()}`);
+    const paged = normalizePagedResult<unknown>(raw, page, size);
+    return {
+      items: paged.items.map(normalizeBadgeItem),
+      total: paged.total,
+      page: extractZeroBasedPage(paged.raw, page),
+      pageSize: paged.pageSize,
+      totalPages: paged.totalPages,
+    };
   },
   createBadge: async (item: Partial<BadgeItem>) => {
     const ruleType = item.ruleType ?? 'STREAK_DAYS';

@@ -499,6 +499,37 @@ const BACKEND_ACTIVITY_CATEGORY_MAP: Record<string, ActivityCategory> = {
   OTHER: 'Thể thao',
 };
 
+const UI_TO_BACKEND_ACTIVITY_CATEGORY_MAP: Record<string, string> = {
+  'ĐI BỘ': 'WALKING',
+  CHẠY: 'RUNNING',
+  'ĐẠP XE': 'CYCLING',
+  BƠI: 'SWIMMING',
+  GYM: 'GYM',
+  'THÂN VÀ TÂM': 'MIND_BODY',
+  'THỂ THAO': 'SPORT',
+};
+
+const KNOWN_BACKEND_ACTIVITY_CATEGORIES = new Set([
+  'WALKING',
+  'RUNNING',
+  'CYCLING',
+  'SWIMMING',
+  'GYM',
+  'CARDIO',
+  'MIND_BODY',
+  'SPORT',
+  'OTHER',
+]);
+
+export function toBackendActivityCategory(category?: string): string | undefined {
+  if (!category) return undefined;
+  const trimmed = category.trim();
+  if (!trimmed || trimmed.toUpperCase() === 'ALL') return undefined;
+  const upper = trimmed.toUpperCase();
+  if (KNOWN_BACKEND_ACTIVITY_CATEGORIES.has(upper)) return upper;
+  return UI_TO_BACKEND_ACTIVITY_CATEGORY_MAP[upper];
+}
+
 export function normalizeActivityTypeItem(raw: unknown): ActivityTypeItem {
   const a = isRecord(raw) ? raw : {};
   const code = String(a.code ?? a.id ?? '');

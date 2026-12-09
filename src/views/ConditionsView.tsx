@@ -1,5 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChronicConditionItem } from '../types/kallo';
+import { kalloApi } from '../api/client';
+import { formatDisplayError } from '../utils/errorMessage';
 import { ToastMessage } from '../components/Toast';
 import {
   BadgeCheck,
@@ -19,8 +21,8 @@ import { useI18n } from '../contexts/LanguageContext';
 
 interface ConditionsViewProps {
   conditions: ChronicConditionItem[];
-  onSaveCondition: (item: ChronicConditionItem, isNew: boolean) => void;
-  onToggleActive: (id: string) => void;
+  onSaveCondition: (item: ChronicConditionItem, isNew: boolean) => Promise<void> | void;
+  onToggleActive: (id: string) => Promise<void> | void;
   onNotify: (type: ToastMessage['type'], title: string, description?: string) => void;
 }
 
@@ -32,10 +34,16 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
 }) => {
   const { lang, numberLocale, t } = useI18n();
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(6);
+  const [pagedConditions, setPagedConditions] = useState<ChronicConditionItem[]>([]);
+  const [total, setTotal] = useState(conditions.length);
+  const [loading, setLoading] = useState(false);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const fetchSeqRef = useRef(0);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ChronicConditionItem | null>(null);
@@ -45,26 +53,46 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
   const [description, setDescription] = useState('');
   const [active, setActive] = useState(true);
 
-  const filteredConditions = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return conditions.filter((c) => {
-      if (statusFilter === 'active' && !c.active) return false;
-      if (statusFilter === 'inactive' && c.active) return false;
-      if (
-        q &&
-        !c.code.toLowerCase().includes(q) &&
-        !c.name.toLowerCase().includes(q) &&
-        !c.description.toLowerCase().includes(q)
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [conditions, search, statusFilter]);
+  useEffect(() => {
+    const trimmed = search.trim();
+    if (trimmed === debouncedSearch) return;
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(trimmed);
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search, debouncedSearch]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredConditions.length / pageSize));
+  const fetchConditions = useCallback(async () => {
+    const seq = ++fetchSeqRef.current;
+    setLoading(true);
+    try {
+      const res = await kalloApi.listConditions({
+        q: debouncedSearch || undefined,
+        status: statusFilter,
+        page,
+        size: pageSize,
+      });
+      if (seq !== fetchSeqRef.current) return;
+      setPagedConditions(res.items);
+      setTotal(res.total);
+      setHasLoadedOnce(true);
+    } catch (err) {
+      if (seq !== fetchSeqRef.current) return;
+      onNotify('error', t('toast.apiError'), formatDisplayError(err, t));
+    } finally {
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [debouncedSearch, statusFilter, page, pageSize, onNotify, t]);
+
+  useEffect(() => {
+    void fetchConditions();
+  }, [fetchConditions]);
+
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(page, totalPages);
-  const pagedConditions = filteredConditions.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const stats = useMemo(() => {
     const total = conditions.length;
@@ -101,7 +129,7 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
     setModalOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!code.trim() || !name.trim()) {
       onNotify('error', t('conditions.errMissingTitle'), t('conditions.errMissingDesc'));
@@ -118,17 +146,32 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
       ...(editing && typeof editing.version === 'number' ? { version: editing.version } : {}),
     };
 
-    onSaveCondition(nextItem, !editing);
+    await onSaveCondition(nextItem, !editing);
     setModalOpen(false);
+    void fetchConditions();
   };
 
-  const handleExportCsv = () => {
+  const handleExportCsv = async () => {
+    let exportItems = pagedConditions;
+    if (total > pagedConditions.length) {
+      try {
+        const res = await kalloApi.listConditions({
+          q: debouncedSearch || undefined,
+          status: statusFilter,
+          page: 1,
+          size: Math.min(100, Math.max(total, 1)),
+        });
+        exportItems = res.items;
+      } catch {
+        exportItems = pagedConditions;
+      }
+    }
     const esc = (val: string) => `"${val.replace(/"/g, '""')}"`;
     const header =
       lang === 'en'
         ? 'No.,Code,Condition Name,Description,Users,Status\n'
         : 'STT,Mã bệnh,Tên bệnh mãn tính,Mô tả,Người dùng,Trạng thái\n';
-    const body = filteredConditions
+    const body = exportItems
       .map(
         (c, idx) =>
           `${idx + 1},${esc(c.code)},${esc(c.name)},${esc(c.description)},${c.affectedUsers},${esc(
@@ -143,7 +186,7 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
     a.download = lang === 'en' ? 'kallo-chronic-conditions.csv' : 'kallo-benh-man-tinh.csv';
     a.click();
     URL.revokeObjectURL(url);
-    onNotify('success', t('conditions.exportTitle'), t('conditions.exportDesc', { count: filteredConditions.length }));
+    onNotify('success', t('conditions.exportTitle'), t('conditions.exportDesc', { count: exportItems.length }));
   };
 
   return (
@@ -158,7 +201,7 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
-            onClick={handleExportCsv}
+            onClick={() => void handleExportCsv()}
             className="h-9 px-3.5 rounded-xl border border-outline-variant/60 bg-surface-container-lowest hover:bg-surface-container-low text-xs font-bold text-on-surface flex items-center gap-2"
           >
             <Download className="w-[17px] h-[17px] text-on-surface-variant" />
@@ -231,10 +274,7 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
             <input
               type="text"
               value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
+              onChange={(e) => setSearch(e.target.value)}
               placeholder={t('conditions.searchPlaceholder')}
               className="w-full h-9 pl-9.5 pr-3 rounded-xl bg-surface-container-low border border-outline-variant/50 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
             />
@@ -282,7 +322,10 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
         </div>
 
         {viewMode === 'list' ? (
-          <div className="flex-1 min-h-0 overflow-auto">
+          <div className="relative flex-1 min-h-0 overflow-auto">
+            {loading && hasLoadedOnce && (
+              <div className="sticky top-0 inset-x-0 h-0.5 bg-primary/70 animate-pulse z-20 pointer-events-none" />
+            )}
             <table className="w-full text-left border-collapse">
               <thead className="sticky top-0 z-10 bg-surface-container-low">
                 <tr className="bg-surface-container-low border-b border-outline-variant/30 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
@@ -296,7 +339,7 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant/25 text-xs">
-                {filteredConditions.length === 0 ? (
+                {pagedConditions.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-12 text-center text-on-surface-variant">
                       {t('conditions.empty')}
@@ -335,7 +378,10 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
                       <td className="py-2.5 px-4 whitespace-nowrap align-top">
                         <Switch
                           checked={item.active}
-                          onChange={() => onToggleActive(item.id)}
+                          onChange={async () => {
+                            await onToggleActive(item.id);
+                            void fetchConditions();
+                          }}
                           ariaLabel={`${t('common.status')}: ${item.name}`}
                           checkedLabel={t('common.activate')}
                           uncheckedLabel={t('common.inactive')}
@@ -360,8 +406,11 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
             </table>
           </div>
         ) : (
-          <div className="flex-1 min-h-0 overflow-auto p-3.5 bg-surface-container-low/25">
-            {filteredConditions.length === 0 ? (
+          <div className="relative flex-1 min-h-0 overflow-auto p-3.5 bg-surface-container-low/25">
+            {loading && hasLoadedOnce && (
+              <div className="sticky top-0 inset-x-0 h-0.5 bg-primary/70 animate-pulse z-20 pointer-events-none" />
+            )}
+            {pagedConditions.length === 0 ? (
               <div className="rounded-2xl bg-surface-container-lowest border border-outline-variant/35 p-12 text-center text-xs text-on-surface-variant shadow-xs">
                 {t('conditions.empty')}
               </div>
@@ -379,7 +428,10 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
                         </span>
                         <Switch
                           checked={item.active}
-                          onChange={() => onToggleActive(item.id)}
+                          onChange={async () => {
+                            await onToggleActive(item.id);
+                            void fetchConditions();
+                          }}
                           ariaLabel={`${t('common.status')}: ${item.name}`}
                         />
                       </div>
@@ -421,11 +473,14 @@ export const ConditionsView: React.FC<ConditionsViewProps> = ({
         )}
 
         <TablePagination
-          totalItems={filteredConditions.length}
+          totalItems={total}
           page={safePage}
           pageSize={pageSize}
           onPageChange={setPage}
-          onPageSizeChange={setPageSize}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
           pageSizeOptions={viewMode === 'list' ? [5, 6, 10, 20, 50] : [3, 6, 9, 12, 24]}
           itemLabel={t('conditions.itemLabel')}
         />

@@ -53,7 +53,7 @@ export const FoodsView: React.FC<FoodsViewProps> = ({
   const [sourceFilter, setSourceFilter] = useState<'ALL' | FoodSource>('ALL');
   const [showHidden, setShowHidden] = useState(false);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(8);
 
   useEffect(() => {
     if (!onQueryChange) return;

@@ -1,5 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BadgeItem, BadgeRuleType } from '../types/kallo';
+import { kalloApi } from '../api/client';
+import { formatDisplayError } from '../utils/errorMessage';
 import { BarChart3, Pencil, Plus, Search } from 'lucide-react';
 import { AppIcon } from '../components/AppIcon';
 import { BadgeStatsDrawer } from '../components/BadgeStatsDrawer';
@@ -13,8 +15,8 @@ import { BADGE_RULE_LABELS, getBadgeIconPresetByRuleType } from '../constants/ba
 
 interface BadgesViewProps {
   badges: BadgeItem[];
-  onSaveBadge: (badge: BadgeItem, isNew: boolean) => void;
-  onToggleActive: (id: string) => void;
+  onSaveBadge: (badge: BadgeItem, isNew: boolean) => Promise<void> | void;
+  onToggleActive: (id: string) => Promise<void> | void;
   onOpenUserDetail?: (userId: string) => void;
   onNotify?: (type: ToastMessage['type'], title: string, description?: string) => void;
 }
@@ -28,10 +30,16 @@ export const BadgesView: React.FC<BadgesViewProps> = ({
 }) => {
   const { lang, numberLocale, t } = useI18n();
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [ruleFilter, setRuleFilter] = useState<'ALL' | BadgeRuleType>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'active' | 'inactive'>('ALL');
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(8);
+  const [pagedBadges, setPagedBadges] = useState<BadgeItem[]>([]);
+  const [total, setTotal] = useState(badges.length);
+  const [loading, setLoading] = useState(false);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const fetchSeqRef = useRef(0);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [statsBadge, setStatsBadge] = useState<BadgeItem | null>(null);
@@ -49,33 +57,48 @@ export const BadgesView: React.FC<BadgesViewProps> = ({
 
   const isFirstLog = ruleType === 'FIRST_LOG';
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return [...badges]
-      .sort((a, b) => a.displayOrder - b.displayOrder)
-      .filter((b) => {
-        if (ruleFilter !== 'ALL' && b.ruleType !== ruleFilter) return false;
-        if (statusFilter === 'active' && !b.active) return false;
-        if (statusFilter === 'inactive' && b.active) return false;
-        if (
-          q &&
-          !b.name.toLowerCase().includes(q) &&
-          !b.description.toLowerCase().includes(q) &&
-          !b.ruleType.toLowerCase().includes(q) &&
-          !translateDomainLabel(b.ruleLabel, lang).toLowerCase().includes(q)
-        ) {
-          return false;
-        }
-        return true;
-      });
-  }, [badges, search, ruleFilter, statusFilter, lang]);
+  useEffect(() => {
+    const trimmed = search.trim();
+    if (trimmed === debouncedSearch) return;
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(trimmed);
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search, debouncedSearch]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const fetchBadges = useCallback(async () => {
+    const seq = ++fetchSeqRef.current;
+    setLoading(true);
+    try {
+      const res = await kalloApi.listBadges({
+        q: debouncedSearch || undefined,
+        ruleType: ruleFilter,
+        status: statusFilter,
+        sort: 'sortOrder,asc',
+        page,
+        size: pageSize,
+      });
+      if (seq !== fetchSeqRef.current) return;
+      setPagedBadges(res.items);
+      setTotal(res.total);
+      setHasLoadedOnce(true);
+    } catch (err) {
+      if (seq !== fetchSeqRef.current) return;
+      onNotify?.('error', t('toast.apiError'), formatDisplayError(err, t));
+    } finally {
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [debouncedSearch, ruleFilter, statusFilter, page, pageSize, onNotify, t]);
+
+  useEffect(() => {
+    void fetchBadges();
+  }, [fetchBadges]);
+
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(page, totalPages);
-  const pagedBadges = useMemo(
-    () => filtered.slice((safePage - 1) * pageSize, safePage * pageSize),
-    [filtered, safePage, pageSize]
-  );
 
   const activeCount = useMemo(() => badges.filter((b) => b.active).length, [badges]);
   const inactiveCount = useMemo(() => badges.filter((b) => !b.active).length, [badges]);
@@ -108,7 +131,7 @@ export const BadgesView: React.FC<BadgesViewProps> = ({
     setDrawerOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedName = name.trim();
     const trimmedDesc = description.trim();
@@ -133,8 +156,9 @@ export const BadgesView: React.FC<BadgesViewProps> = ({
       locked: editingLocked,
       version: editingVersion,
     };
-    onSaveBadge(badge, !editingId);
+    await onSaveBadge(badge, !editingId);
     setDrawerOpen(false);
+    void fetchBadges();
   };
 
   const selectedPreset = getBadgeIconPresetByRuleType(ruleType);
@@ -196,10 +220,7 @@ export const BadgesView: React.FC<BadgesViewProps> = ({
             <input
               type="text"
               value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
+              onChange={(e) => setSearch(e.target.value)}
               placeholder={t('badges.searchPlaceholder')}
               className="w-full h-9 pl-10 pr-3.5 rounded-xl border border-outline-variant/60 text-[13px] focus:outline-none focus:border-primary"
             />
@@ -235,7 +256,10 @@ export const BadgesView: React.FC<BadgesViewProps> = ({
           </select>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-auto">
+        <div className="relative flex-1 min-h-0 overflow-auto">
+          {loading && hasLoadedOnce && (
+            <div className="sticky top-0 inset-x-0 h-0.5 bg-primary/70 animate-pulse z-20 pointer-events-none" />
+          )}
           <table className="w-full text-left border-collapse">
             <thead className="sticky top-0 z-10 bg-surface-container-low">
               <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/30">
@@ -286,7 +310,10 @@ export const BadgesView: React.FC<BadgesViewProps> = ({
                   <td className="py-2 px-4 whitespace-nowrap">
                     <Switch
                       checked={b.active}
-                      onChange={() => onToggleActive(b.id)}
+                      onChange={async () => {
+                        await onToggleActive(b.id);
+                        void fetchBadges();
+                      }}
                       ariaLabel={`${t('common.activate')} ${b.name}`}
                       checkedLabel={t('common.activate')}
                       uncheckedLabel={t('common.inactive')}
@@ -316,15 +343,26 @@ export const BadgesView: React.FC<BadgesViewProps> = ({
                 </tr>
                 );
               })}
+
+              {pagedBadges.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="py-10 text-center text-sm text-on-surface-variant">
+                    {t('badges.empty')}
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
         <TablePagination
-          totalItems={filtered.length}
+          totalItems={total}
           page={safePage}
           pageSize={pageSize}
           onPageChange={setPage}
-          onPageSizeChange={setPageSize}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
           pageSizeOptions={[5, 8, 10, 20, 50]}
           itemLabel={t('badges.itemLabel')}
         />

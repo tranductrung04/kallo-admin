@@ -1,5 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityCategory, ActivityTypeItem, GpsTrackingMode } from '../types/kallo';
+import { kalloApi } from '../api/client';
+import { formatDisplayError } from '../utils/errorMessage';
 import { ToastMessage } from '../components/Toast';
 import { ACTIVITY_CATEGORY_IMAGES, getActivityImage } from '../constants/activityImages';
 import { SafeImage } from '../components/SafeImage';
@@ -26,8 +28,8 @@ import { translateDomainLabel } from '../utils/i18n';
 
 interface ActivitiesViewProps {
   activities: ActivityTypeItem[];
-  onSaveActivity: (item: ActivityTypeItem, isNew: boolean) => void;
-  onToggleActive: (id: string) => void;
+  onSaveActivity: (item: ActivityTypeItem, isNew: boolean) => Promise<void> | void;
+  onToggleActive: (id: string) => Promise<void> | void;
   onNotify: (type: ToastMessage['type'], title: string, description?: string) => void;
 }
 
@@ -98,10 +100,16 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
 }) => {
   const { lang, t } = useI18n();
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [groupFilter, setGroupFilter] = useState<'all' | ActivityCategory>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(7);
+  const [pagedActivities, setPagedActivities] = useState<ActivityTypeItem[]>([]);
+  const [total, setTotal] = useState(activities.length);
+  const [loading, setLoading] = useState(false);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const fetchSeqRef = useRef(0);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ActivityTypeItem | null>(null);
@@ -120,29 +128,48 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
   const [gpsMode, setGpsMode] = useState<GpsTrackingMode>('gps');
   const [active, setActive] = useState(true);
 
-  const filteredActivities = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return [...activities]
-      .sort((a, b) => a.displayOrder - b.displayOrder)
-      .filter((a) => {
-        if (groupFilter !== 'all' && a.category !== groupFilter) return false;
-        if (statusFilter === 'active' && !a.active) return false;
-        if (statusFilter === 'inactive' && a.active) return false;
-        if (
-          q &&
-          !a.code.toLowerCase().includes(q) &&
-          !a.name.toLowerCase().includes(q) &&
-          !a.englishName.toLowerCase().includes(q)
-        ) {
-          return false;
-        }
-        return true;
-      });
-  }, [activities, search, groupFilter, statusFilter]);
+  useEffect(() => {
+    const trimmed = search.trim();
+    if (trimmed === debouncedSearch) return;
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(trimmed);
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search, debouncedSearch]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredActivities.length / pageSize));
+  const fetchActivities = useCallback(async () => {
+    const seq = ++fetchSeqRef.current;
+    setLoading(true);
+    try {
+      const res = await kalloApi.listActivities({
+        q: debouncedSearch || undefined,
+        category: groupFilter,
+        status: statusFilter,
+        sort: 'sortOrder,asc',
+        page,
+        size: pageSize,
+      });
+      if (seq !== fetchSeqRef.current) return;
+      setPagedActivities(res.items);
+      setTotal(res.total);
+      setHasLoadedOnce(true);
+    } catch (err) {
+      if (seq !== fetchSeqRef.current) return;
+      onNotify('error', t('toast.apiError'), formatDisplayError(err, t));
+    } finally {
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [debouncedSearch, groupFilter, statusFilter, page, pageSize, onNotify, t]);
+
+  useEffect(() => {
+    void fetchActivities();
+  }, [fetchActivities]);
+
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(page, totalPages);
-  const pagedActivities = filteredActivities.slice((safePage - 1) * pageSize, safePage * pageSize);
 
   const stats = useMemo(() => {
     const avgMet =
@@ -191,7 +218,7 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
     setModalOpen(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     const moderateNum = Number(metModerate);
     const lightNum = Number(metLight) || Number((moderateNum * 0.72).toFixed(1));
@@ -244,16 +271,33 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
           active,
         };
 
-    onSaveActivity(nextItem, !editing);
+    await onSaveActivity(nextItem, !editing);
     setModalOpen(false);
+    void fetchActivities();
   };
 
-  const handleExportCsv = () => {
+  const handleExportCsv = async () => {
+    let exportItems = pagedActivities;
+    if (total > pagedActivities.length) {
+      try {
+        const res = await kalloApi.listActivities({
+          q: debouncedSearch || undefined,
+          category: groupFilter,
+          status: statusFilter,
+          sort: 'sortOrder,asc',
+          page: 1,
+          size: Math.min(100, Math.max(total, 1)),
+        });
+        exportItems = res.items;
+      } catch {
+        exportItems = pagedActivities;
+      }
+    }
     const header =
       lang === 'en'
         ? 'Order,Code,Activity Name,English Name,Group,Light MET,Moderate MET,Vigorous MET,Status\n'
         : 'Thứ tự,Mã,Tên hoạt động,Tên tiếng Anh,Nhóm,MET Nhẹ,MET Vừa,MET Mạnh,Trạng thái\n';
-    const body = filteredActivities
+    const body = exportItems
       .map(
         (a) =>
           `${a.displayOrder},"${a.code}","${a.name}","${a.englishName}","${translateDomainLabel(a.category, lang)}",${a.metLight},${a.metModerate},${a.metVigorous},"${
@@ -268,7 +312,7 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
     a.download = lang === 'en' ? 'kallo-activity-types-met.csv' : 'kallo-loai-hoat-dong-met.csv';
     a.click();
     URL.revokeObjectURL(url);
-    onNotify('success', t('activities.exportTitle'), t('activities.exportDesc', { count: filteredActivities.length }));
+    onNotify('success', t('activities.exportTitle'), t('activities.exportDesc', { count: exportItems.length }));
   };
 
   return (
@@ -281,11 +325,11 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="h-9 px-3.5 rounded-xl border border-outline-variant/60 bg-surface-container-lowest hover:bg-surface-container-low text-xs font-bold text-on-surface flex items-center gap-2"
-          >
+            <button
+              type="button"
+              onClick={() => void handleExportCsv()}
+              className="h-9 px-3.5 rounded-xl border border-outline-variant/60 bg-surface-container-lowest hover:bg-surface-container-low text-xs font-bold text-on-surface flex items-center gap-2"
+            >
             <Download className="w-[17px] h-[17px] text-on-surface-variant" />
             {t('common.exportData')}
           </button>
@@ -355,10 +399,7 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
             <input
               type="text"
               value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
+              onChange={(e) => setSearch(e.target.value)}
               placeholder={t('activities.searchPlaceholder')}
               className="w-full h-9 pl-9.5 pr-3 rounded-xl bg-surface-container-low border border-outline-variant/50 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
             />
@@ -398,6 +439,7 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
               type="button"
               onClick={() => {
                 setSearch('');
+                setDebouncedSearch('');
                 setGroupFilter('all');
                 setStatusFilter('all');
                 setPage(1);
@@ -410,7 +452,10 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-auto">
+        <div className="relative flex-1 min-h-0 overflow-auto">
+          {loading && hasLoadedOnce && (
+            <div className="sticky top-0 inset-x-0 h-0.5 bg-primary/70 animate-pulse z-20 pointer-events-none" />
+          )}
           <table className="w-full text-left border-collapse">
             <thead className="sticky top-0 z-10 bg-surface-container-low">
               <tr className="bg-surface-container-low border-b border-outline-variant/30 text-[11px] font-bold uppercase tracking-wider text-on-surface-variant">
@@ -427,7 +472,7 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant/25 text-xs">
-              {filteredActivities.length === 0 ? (
+              {pagedActivities.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="py-12 text-center text-on-surface-variant">
                     {t('activities.empty')}
@@ -481,7 +526,10 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
                     <td className="py-2 px-4 whitespace-nowrap">
                       <Switch
                         checked={item.active}
-                        onChange={() => onToggleActive(item.id)}
+                        onChange={async () => {
+                          await onToggleActive(item.id);
+                          void fetchActivities();
+                        }}
                         ariaLabel={`${t('common.status')}: ${lang === 'en' && item.englishName ? item.englishName : item.name}`}
                         checkedLabel={t('common.activate')}
                         uncheckedLabel={t('common.inactive')}
@@ -505,12 +553,15 @@ export const ActivitiesView: React.FC<ActivitiesViewProps> = ({
           </table>
         </div>
         <TablePagination
-          totalItems={filteredActivities.length}
+          totalItems={total}
           page={safePage}
           pageSize={pageSize}
           onPageChange={setPage}
-          onPageSizeChange={setPageSize}
-          pageSizeOptions={[5, 8, 10, 20, 50]}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          pageSizeOptions={[5, 7, 10, 20, 50]}
           itemLabel={t('activities.itemLabel')}
         />
       </div>

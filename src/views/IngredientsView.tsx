@@ -1,5 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { IngredientItem } from '../types/kallo';
+import { kalloApi } from '../api/client';
+import { formatDisplayError } from '../utils/errorMessage';
 import { Pencil, Plus, Search } from 'lucide-react';
 import { TablePagination } from '../components/TablePagination';
 import { formatShortId } from '../utils/formatId';
@@ -10,8 +12,8 @@ import { translateDomainLabel } from '../utils/i18n';
 
 interface IngredientsViewProps {
   ingredients: IngredientItem[];
-  onSaveIngredient: (ingredient: IngredientItem, isNew: boolean) => void;
-  onToggleActive: (id: string) => void;
+  onSaveIngredient: (ingredient: IngredientItem, isNew: boolean) => Promise<void> | void;
+  onToggleActive: (id: string) => Promise<void> | void;
   onNotify: (type: 'success' | 'error' | 'info' | 'warning', title: string, description?: string) => void;
 }
 
@@ -34,10 +36,16 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
 }) => {
   const { lang, numberLocale, t } = useI18n();
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [allergenFilter, setAllergenFilter] = useState<'ALL' | 'allergen' | 'safe'>('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'active' | 'inactive'>('ALL');
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(8);
+  const [pagedIngredients, setPagedIngredients] = useState<IngredientItem[]>([]);
+  const [total, setTotal] = useState(ingredients.length);
+  const [loading, setLoading] = useState(false);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const fetchSeqRef = useRef(0);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -59,32 +67,47 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
   const macroSum = Number((formProtein + formCarb + formFat).toFixed(1));
   const macroInvalid = macroSum > 105;
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return ingredients.filter((ing) => {
-      if (allergenFilter === 'allergen' && !ing.isAllergen) return false;
-      if (allergenFilter === 'safe' && ing.isAllergen) return false;
-      if (statusFilter === 'active' && !ing.active) return false;
-      if (statusFilter === 'inactive' && ing.active) return false;
-      if (
-        q &&
-        !ing.name.toLowerCase().includes(q) &&
-        !ing.id.toLowerCase().includes(q) &&
-        !ing.group.toLowerCase().includes(q) &&
-        !translateDomainLabel(ing.group, lang).toLowerCase().includes(q)
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [ingredients, search, allergenFilter, statusFilter, lang]);
+  useEffect(() => {
+    const trimmed = search.trim();
+    if (trimmed === debouncedSearch) return;
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(trimmed);
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search, debouncedSearch]);
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const fetchIngredients = useCallback(async () => {
+    const seq = ++fetchSeqRef.current;
+    setLoading(true);
+    try {
+      const res = await kalloApi.listIngredients({
+        q: debouncedSearch || undefined,
+        allergen: allergenFilter,
+        status: statusFilter,
+        page,
+        size: pageSize,
+      });
+      if (seq !== fetchSeqRef.current) return;
+      setPagedIngredients(res.items);
+      setTotal(res.total);
+      setHasLoadedOnce(true);
+    } catch (err) {
+      if (seq !== fetchSeqRef.current) return;
+      onNotify('error', t('toast.apiError'), formatDisplayError(err, t));
+    } finally {
+      if (seq === fetchSeqRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [debouncedSearch, allergenFilter, statusFilter, page, pageSize, onNotify, t]);
+
+  useEffect(() => {
+    void fetchIngredients();
+  }, [fetchIngredients]);
+
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(page, totalPages);
-  const pagedIngredients = useMemo(
-    () => filtered.slice((safePage - 1) * pageSize, safePage * pageSize),
-    [filtered, safePage, pageSize]
-  );
 
   const openCreateDrawer = () => {
     setEditingId(null);
@@ -122,7 +145,7 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
     setDrawerOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formName.trim()) return;
     if (macroInvalid) {
@@ -150,8 +173,9 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
       active: formActive,
       usedInDishes: editingId ? ingredients.find((i) => i.id === editingId)?.usedInDishes ?? 0 : 0,
     };
-    onSaveIngredient(item, !editingId);
+    await onSaveIngredient(item, !editingId);
     setDrawerOpen(false);
+    void fetchIngredients();
   };
 
   return (
@@ -208,10 +232,7 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
             <input
               type="text"
               value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
+              onChange={(e) => setSearch(e.target.value)}
               placeholder={t('ingredients.searchPlaceholder')}
               className="w-full h-9 pl-10 pr-3.5 rounded-xl border border-outline-variant/60 text-[13px] focus:outline-none focus:border-primary"
             />
@@ -242,7 +263,10 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
           </select>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-auto">
+        <div className="relative flex-1 min-h-0 overflow-auto">
+          {loading && hasLoadedOnce && (
+            <div className="sticky top-0 inset-x-0 h-0.5 bg-primary/70 animate-pulse z-20 pointer-events-none" />
+          )}
           <table className="w-full text-left border-collapse">
             <thead className="sticky top-0 z-10 bg-surface-container-low">
               <tr className="bg-surface-container-low text-[11px] font-bold uppercase tracking-wider text-on-surface-variant border-b border-outline-variant/30">
@@ -307,7 +331,10 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
                   <td className="py-2.5 px-4 whitespace-nowrap">
                     <Switch
                       checked={ing.active}
-                      onChange={() => onToggleActive(ing.id)}
+                      onChange={async () => {
+                        await onToggleActive(ing.id);
+                        void fetchIngredients();
+                      }}
                       ariaLabel={`${t('ingredients.colActive')}: ${ing.name}`}
                       checkedLabel={t('common.activate')}
                       uncheckedLabel={t('common.inactive')}
@@ -326,15 +353,26 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
                 </tr>
                 );
               })}
+
+              {pagedIngredients.length === 0 && (
+                <tr>
+                  <td colSpan={8} className="py-10 text-center text-sm text-on-surface-variant">
+                    {t('ingredients.empty')}
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
         <TablePagination
-          totalItems={filtered.length}
+          totalItems={total}
           page={safePage}
           pageSize={pageSize}
           onPageChange={setPage}
-          onPageSizeChange={setPageSize}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
           pageSizeOptions={[5, 8, 10, 20, 50]}
           itemLabel={t('ingredients.itemLabel')}
         />
