@@ -117,7 +117,6 @@ const vi = {
   'login.passwordLabel': 'Mật khẩu',
   'login.showPassword': 'Hiện mật khẩu',
   'login.hidePassword': 'Ẩn mật khẩu',
-  'login.forgotPassword': 'Quên mật khẩu?',
   'login.submit': 'Đăng nhập',
   'login.submitting': 'Đang xử lý...',
   'login.errMissing': 'Vui lòng nhập đầy đủ email quản trị và mật khẩu.',
@@ -126,12 +125,6 @@ const vi = {
   'login.closeAlert': 'Đóng cảnh báo',
   'login.successTitle': 'Đăng nhập phiên quản trị thành công',
   'login.successDesc': 'Phiên làm việc quản trị đã được kích hoạt.',
-  'login.resetTitle': 'Khôi phục quyền truy cập',
-  'login.resetDesc':
-    'Nhập email quản trị của bạn. Hệ thống sẽ gửi liên kết đặt lại mật khẩu dùng một lần có hiệu lực trong 15 phút.',
-  'login.resetSentTitle': 'Đã gửi yêu cầu khôi phục mật khẩu',
-  'login.resetSentDesc': 'Hướng dẫn đặt lại mật khẩu đã được chuyển tới {email}.',
-  'login.resetSubmit': 'Gửi yêu cầu',
 
   // Dashboard View
   'dash.greeting': 'Chào buổi sáng! 👋',
@@ -1219,7 +1212,6 @@ const en: Record<TranslationKey, string> = {
   'login.passwordLabel': 'Password',
   'login.showPassword': 'Show password',
   'login.hidePassword': 'Hide password',
-  'login.forgotPassword': 'Forgot password?',
   'login.submit': 'Sign in',
   'login.submitting': 'Signing in...',
   'login.errMissing': 'Please enter both admin email and password.',
@@ -1228,12 +1220,6 @@ const en: Record<TranslationKey, string> = {
   'login.closeAlert': 'Dismiss alert',
   'login.successTitle': 'Admin session started',
   'login.successDesc': 'Administrator workspace is now active.',
-  'login.resetTitle': 'Recover account access',
-  'login.resetDesc':
-    'Enter your admin email. We will send a one-time password reset link valid for 15 minutes.',
-  'login.resetSentTitle': 'Password reset request sent',
-  'login.resetSentDesc': 'Reset instructions have been sent to {email}.',
-  'login.resetSubmit': 'Send request',
 
   // Dashboard View
   'dash.greeting': 'Good morning! 👋',

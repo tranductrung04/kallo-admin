@@ -33,9 +33,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ theme, onToggleTheme, onLo
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [forgotOpen, setForgotOpen] = useState(false);
-  const [resetEmail, setResetEmail] = useState('');
-  const [resetError, setResetError] = useState<string | null>(null);
 
   const isValidEmail = (val: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
 
@@ -70,30 +67,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ theme, onToggleTheme, onLo
       setErrorMessage(formatApiError(err));
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const handleResetSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = resetEmail.trim();
-    if (!trimmed) {
-      setResetError(t('login.errMissing'));
-      return;
-    }
-    if (!isValidEmail(trimmed)) {
-      setResetError(t('login.errInvalidEmail'));
-      return;
-    }
-    setResetError(null);
-    try {
-      await kalloApi.forgotPassword(trimmed);
-      onNotify('info', t('login.resetSentTitle'), t('login.resetSentDesc', { email: trimmed }));
-      setForgotOpen(false);
-      setResetEmail('');
-    } catch (err) {
-      const msg = formatDisplayError(err, t);
-      setResetError(msg);
-      onNotify('error', t('toast.apiError'), msg);
     }
   };
 
@@ -219,21 +192,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ theme, onToggleTheme, onLo
               </div>
             </div>
 
-            {/* Forgot Password */}
-            <div className="flex items-center justify-end pt-1 text-xs">
-              <button
-                type="button"
-                onClick={() => {
-                  setResetEmail(email);
-                  setResetError(null);
-                  setForgotOpen(true);
-                }}
-                className="text-primary dark:text-primary-fixed-dim font-semibold hover:underline cursor-pointer"
-              >
-                {t('login.forgotPassword')}
-              </button>
-            </div>
-
             {/* Submit Button */}
             <div className="pt-3">
               <button
@@ -257,67 +215,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ theme, onToggleTheme, onLo
           </form>
         </div>
       </main>
-
-      {/* Forgot Password Modal */}
-      {forgotOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 dark:bg-black/75 backdrop-blur-xs p-4">
-          <div className="w-full max-w-md rounded-2xl bg-surface-container-lowest border border-outline-variant/40 p-6 shadow-2xl">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-lg font-extrabold text-on-surface">{t('login.resetTitle')}</h3>
-              <button
-                type="button"
-                onClick={() => setForgotOpen(false)}
-                className="p-1 rounded-lg text-on-surface-variant hover:bg-surface-container cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <p className="text-[13px] text-on-surface-variant leading-relaxed mb-4">
-              {t('login.resetDesc')}
-            </p>
-            <form onSubmit={handleResetSubmit} noValidate className="space-y-4">
-              {resetError && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2.5 rounded-xl bg-error-container border border-error/25 px-3.5 py-2.5 text-on-error-container text-xs font-medium"
-                >
-                  <ShieldAlert className="w-4 h-4 text-error shrink-0 mt-0.5" />
-                  <span className="flex-1 leading-snug">{resetError}</span>
-                </div>
-              )}
-              <input
-                type="email"
-                required
-                value={resetEmail}
-                onChange={(e) => {
-                  setResetEmail(e.target.value);
-                  if (resetError) setResetError(null);
-                }}
-                placeholder="admin@kallo.vn"
-                className="w-full h-11 px-3.5 rounded-xl border border-outline-variant text-sm focus:outline-none focus:ring-2 focus:ring-primary/25 focus:border-primary"
-              />
-              <div className="flex justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setResetError(null);
-                    setForgotOpen(false);
-                  }}
-                  className="px-4 h-10 rounded-xl border border-outline-variant text-sm font-semibold text-on-surface-variant hover:bg-surface-container cursor-pointer"
-                >
-                  {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  className="px-4 h-10 rounded-xl bg-primary text-white text-sm font-bold hover:opacity-95 cursor-pointer"
-                >
-                  {t('login.resetSubmit')}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

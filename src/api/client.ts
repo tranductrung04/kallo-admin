@@ -428,18 +428,6 @@ export const kalloApi = {
       { skipAuthRedirect: true, skipRefreshRetry: true }
     );
   },
-  forgotPassword: async (email: string) => {
-    const raw = await requestRaw<unknown>(
-      '/auth/forgot-password',
-      { method: 'POST', body: JSON.stringify({ email }) },
-      { skipAuthRedirect: true }
-    );
-    const unwrapped = unwrapSpringPayload<Record<string, unknown>>(raw);
-    return {
-      ok: Boolean(unwrapped?.ok ?? true),
-      message: typeof unwrapped?.message === 'string' ? unwrapped.message : '',
-    };
-  },
   getMe: async () => {
     const raw = await requestRaw<unknown>('/users/me');
     const entity = normalizeEntityResult<unknown>(raw, ['user', 'admin', 'profile']);
